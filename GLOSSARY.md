@@ -83,8 +83,20 @@ Per-Security, per-trading-day figures derived from Bars: realized volatility fro
 _Avoid_: Metrics, indicators, features
 
 **Watchlist**:
-The curated set of Securities whose Intraday Bars are refreshed nightly. All other Securities in the Universe have their Intraday Bars refreshed weekly.
+The Securities whose Intraday Bars are refreshed nightly and kept back to the History Limit, added by hand or by the Watchlist Rule. All other Securities in the Universe have their Intraday Bars refreshed weekly.
 _Avoid_: Curated list, portfolio
+
+**Liquidity Rank**:
+A Security's position on one trading day by its 20-day average dollar volume, among the Securities eligible for Intraday Bars.
+_Avoid_: Volume rank, ADV rank
+
+**Watchlist Rule**:
+Adds a Security to the Watchlist the first time its Liquidity Rank falls within the cutoff, on any trading day back to the History Limit. A Security it adds stays on the Watchlist even after its rank falls away.
+_Avoid_: Auto-add, screen
+
+**Watchlist Exclusion**:
+A Security removed from the Watchlist by hand, which the Watchlist Rule never adds back unless it is added by hand again.
+_Avoid_: Blocklist, ban
 
 ### Factors
 
