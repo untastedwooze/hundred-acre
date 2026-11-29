@@ -34,6 +34,27 @@ def add_to_watchlist(source: MarketDataSource, engine: Engine, lake: Lake, ticke
     return security_id
 
 
+BACKFILL_LOCK_KEY = 0x57415442  # "WATB": held while a `watchlist backfill` runs, so a second run exits at once
+
+
+def backfill_watchlist(source: MarketDataSource, as_of: date, *, engine: Engine, lake: Lake) -> bool:
+    """Fill missing Intraday Coverage for every Watchlist Security back to the History Limit, at backfill priority.
+
+    Covered days are skipped, so a re-run costs nothing and an interrupted one resumes. Single-instance: returns False
+    without doing anything while another run holds the Postgres advisory lock.
+    """
+    from hundred_acre.market.jobs import backfill_intraday_bars  # jobs imports this module
+
+    with engine.connect() as conn:
+        if not conn.execute(text("SELECT pg_try_advisory_lock(:k)"), {"k": BACKFILL_LOCK_KEY}).scalar_one():
+            return False
+        try:
+            backfill_intraday_bars(at_priority(source, PriorityClass.BACKFILL), as_of, engine=engine, lake=lake)
+        finally:
+            conn.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": BACKFILL_LOCK_KEY})
+    return True
+
+
 def remove_from_watchlist(engine: Engine, security_id: int) -> None:
     """Stop nightly Intraday refreshes for the Security; its stored Bars and Coverage stay."""
     with engine.begin() as conn:

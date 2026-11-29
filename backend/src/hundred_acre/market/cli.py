@@ -19,7 +19,7 @@ from hundred_acre.market.source import MarketDataSource, MarketDataUnavailable
 from hundred_acre.market.statistics import refresh_statistics
 from hundred_acre.market.ticker_history import fetch_ticker_history
 from hundred_acre.market.trading_calendar import latest_closed_trading_day
-from hundred_acre.market.watchlist import add_to_watchlist, remove_from_watchlist, watchlist
+from hundred_acre.market.watchlist import add_to_watchlist, backfill_watchlist, remove_from_watchlist, watchlist
 
 IDLE_POLL_SECONDS = 1.0
 JOBS = ("reference-sync", "nightly", "weekly", "backfill")
@@ -57,6 +57,8 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("ticker")
         p.add_argument("--as-of", type=date.fromisoformat, default=None, help="date the Ticker is looked up on (default: today)")
     wl_sub.add_parser("list", help="list Watchlist Securities")
+    wb = wl_sub.add_parser("backfill", help="fill missing Intraday history for every Watchlist Security (single instance)")
+    wb.add_argument("--as-of", type=_as_of, required=True, help="as-of trading date, YYYY-MM-DD, or 'latest'")
     return parser
 
 
@@ -97,7 +99,7 @@ def main(argv: list[str] | None = None, *, source: MarketDataSource | None = Non
         if hasattr(source, "with_priority"):
             source = source.with_priority(_job_priority(args.command))
         lake = lake or Lake.from_env()
-        if args.command in JOBS and args.as_of is None:
+        if (args.command in JOBS or getattr(args, "watchlist_command", None) == "backfill") and args.as_of is None:
             args.as_of = latest_closed_trading_day(engine, datetime.fromtimestamp(clock(), timezone.utc))
             print(f"--as-of latest resolved to {args.as_of}")
     except RuntimeError as exc:
@@ -125,6 +127,9 @@ def main(argv: list[str] | None = None, *, source: MarketDataSource | None = Non
             nightly_intraday_bars(watchlist_source, args.as_of, engine=engine, lake=lake)
             print(f"loaded watchlist intraday bars for {args.as_of}")
             refresh_statistics(lake)  # incremental: only Securities whose Bars or factors changed
+        elif args.command == "watchlist" and args.watchlist_command == "backfill":
+            if not backfill_watchlist(source, args.as_of, engine=engine, lake=lake):
+                print("market: a watchlist backfill is already in progress; exiting")
         elif args.command == "watchlist":  # add
             as_of = args.as_of or date.today()
             security_id = add_to_watchlist(source, engine, lake, args.ticker, as_of=as_of)
