@@ -24,8 +24,11 @@ def add_to_watchlist(source: MarketDataSource, engine: Engine, lake: Lake, ticke
     if security_id is None:
         security_id = _create_security(source, engine, ticker)
     with engine.begin() as conn:
+        conn.execute(text("DELETE FROM watchlist_exclusions WHERE security_id = :s"), {"s": security_id})
+        # A Security already on the Watchlist keeps its first provenance.
         conn.execute(
-            text("INSERT INTO watchlist (security_id) VALUES (:s) ON CONFLICT DO NOTHING"), {"s": security_id}
+            text("INSERT INTO watchlist (security_id, added_by) VALUES (:s, 'hand') ON CONFLICT DO NOTHING"),
+            {"s": security_id},
         )
     from hundred_acre.market.jobs import backfill_intraday_bars  # jobs imports this module
 
@@ -56,9 +59,16 @@ def backfill_watchlist(source: MarketDataSource, as_of: date, *, engine: Engine,
 
 
 def remove_from_watchlist(engine: Engine, security_id: int) -> None:
-    """Stop nightly Intraday refreshes for the Security; its stored Bars and Coverage stay."""
+    """Stop nightly Intraday refreshes for the Security and record an Exclusion; its stored Bars and Coverage stay."""
     with engine.begin() as conn:
         conn.execute(text("DELETE FROM watchlist WHERE security_id = :s"), {"s": security_id})
+        conn.execute(
+            text(
+                "INSERT INTO watchlist_exclusions (security_id, excluded_on) VALUES (:s, :d) "
+                "ON CONFLICT (security_id) DO UPDATE SET excluded_on = EXCLUDED.excluded_on"
+            ),
+            {"s": security_id, "d": date.today()},
+        )
 
 
 def watchlist(engine: Engine) -> list[int]:

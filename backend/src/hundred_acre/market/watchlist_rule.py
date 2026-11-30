@@ -93,6 +93,9 @@ def apply_watchlist_rule(
         return []
     ranks = _rank_days(engine, lake, first, as_of).filter(pl.col("liquidity_rank") <= n)
     ranks = ranks.group_by("security_id", maintain_order=True).first()  # sorted by day: the first qualifying day
+    with engine.connect() as conn:  # an Exclusion is never overridden by the rule
+        excluded = set(conn.execute(text("SELECT security_id FROM watchlist_exclusions")).scalars())
+    ranks = ranks.filter(~pl.col("security_id").is_in(excluded))
     added_at = datetime.now(timezone.utc)
     added = []
     with engine.begin() as conn:
