@@ -220,3 +220,15 @@ def test_raising_the_history_years_brings_earlier_days_back(market_engine):
 
     assert days == [date(2024, 11, 25), date(2024, 11, 29), date(2024, 12, 2), date(2024, 12, 3), date(2024, 12, 4)]
     assert (row["failed"], row["complete"], row["empty"], row["never_fetched"]) == (2, 1, 1, 3)
+
+
+def test_backfill_prints_one_progress_line_per_ticker_it_fetches(market_engine, lake, capsys):
+    source = two_security_source()
+    source.failing_tickers = {"MSFT"}
+    backfill(source, market_engine, lake)
+    lines = capsys.readouterr().out.splitlines()
+    assert len(lines) == 2
+    assert any(l.startswith("backfill 1d ") and " AAPL " in l and "4 Bars on 4 days" in l for l in lines)
+    assert any(" MSFT " in l and "failed" in l for l in lines)
+    backfill(source, market_engine, lake)  # AAPL is done: only MSFT is fetched again
+    assert len(capsys.readouterr().out.splitlines()) == 1

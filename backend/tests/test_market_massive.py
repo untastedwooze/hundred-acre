@@ -36,7 +36,7 @@ def test_grouped_daily_requests_unadjusted_and_parses_bars():
 def test_tickers_follow_pagination():
     t = FakeTransport({"/v3/reference/tickers": [
         {"results": [{"ticker": "A", "name": "A Co", "type": "CS", "market": "stocks",
-                      "share_class_figi": "F1", "active": True}], "next_url": "https://api.massive.com/v3/x?cursor=c2&limit=1000"},
+                      "share_class_figi": "F1", "active": True}], "next_url": "https://api.massive.com/v3/reference/tickers?cursor=c2"},
         {"results": [{"ticker": "B", "market": "stocks", "active": True}]},
         {"results": [{"ticker": "C", "market": "stocks", "active": False}]},
     ]})
@@ -62,15 +62,17 @@ def test_missing_key_is_a_clear_error(monkeypatch):
         MassiveSource.from_env()
 
 
-def test_call_makes_exactly_one_call_and_returns_body_and_next_cursor():
+def test_call_makes_exactly_one_call_and_returns_body_and_next_page():
     t = FakeTransport({"/v3/reference/splits": [
-        {"results": [{"ticker": "A"}], "next_url": "https://api.massive.com/v3/x?cursor=c2&limit=1000"}, {"results": []}]})
+        {"results": [{"ticker": "A"}], "next_url": "https://api.massive.com/v3/reference/splits?cursor=c2&limit=1000"},
+        {"results": []}]})
     page = MassiveSource(KEY, transport=t).call("/v3/reference/splits", {"limit": 1000})
     assert len(t.calls) == 1
-    assert page.body == {"results": [{"ticker": "A"}], "next_url": "https://api.massive.com/v3/x?cursor=c2&limit=1000"}
-    assert page.next_cursor == "c2"
+    assert page.body == {"results": [{"ticker": "A"}],
+                         "next_url": "https://api.massive.com/v3/reference/splits?cursor=c2&limit=1000"}
+    assert page.next_page == "/v3/reference/splits?cursor=c2&limit=1000"
     last = MassiveSource(KEY, transport=FakeTransport({"/p": {"results": []}})).call("/p")
-    assert last.next_cursor is None
+    assert last.next_page is None
 
 
 def test_call_redacts_api_key_in_errors():
@@ -109,12 +111,38 @@ def test_parsing_works_on_raw_pages_without_http():
 
 @pytest.mark.parametrize("body,expected", [
     ({"results": []}, None),
-    ({"next_url": "https://api.massive.com/v3/x?limit=1000"}, None),
-    ({"next_url": "https://api.massive.com/v3/x?active=true&cursor=abc&limit=1000"}, "abc"),
+    ({"next_url": ""}, None),
+    ({"next_url": "https://api.massive.com/v3/x?active=true&cursor=abc&limit=1000"}, "/v3/x?active=true&cursor=abc&limit=1000"),
+    # issue 86: the continuation is in the path, not the cursor
+    ({"next_url": "https://api.massive.com/v2/aggs/ticker/AAL/range/5/minute/1753311900000/2025-07-27?cursor=YWRq"},
+     "/v2/aggs/ticker/AAL/range/5/minute/1753311900000/2025-07-27?cursor=YWRq"),
+    ({"next_url": f"https://api.massive.com/v3/x?cursor=abc&apiKey={KEY}"}, "/v3/x?cursor=abc"),
 ])
-def test_next_cursor_comes_from_next_url(body, expected):
+def test_next_page_is_next_url_without_host_or_api_key(body, expected):
     page = MassiveSource(KEY, transport=FakeTransport({"/p": body})).call("/p")
-    assert page.next_cursor == expected
+    assert page.next_page == expected
+
+
+AAL_P1 = "/v2/aggs/ticker/AAL/range/5/minute/2025-03-30/2025-07-27"
+AAL_P2 = "/v2/aggs/ticker/AAL/range/5/minute/1753311900000/2025-07-27"
+
+
+def test_paging_follows_a_next_url_whose_path_moves():
+    t = FakeTransport({
+        AAL_P1: {"results": [{"ticker": "A"}], "next_url": f"https://api.massive.com{AAL_P2}?cursor=c2"},
+        AAL_P2: {"results": [{"ticker": "B"}]},
+    })
+    pages = MassiveSource(KEY, transport=t)._paged(AAL_P1, {"limit": 50000})
+    assert [p["results"][0]["ticker"] for p in pages] == ["A", "B"]
+    assert [(c[0], c[1]) for c in t.calls] == [(AAL_P1, {"limit": 50000}), (AAL_P2, {"cursor": "c2"})]
+
+
+def test_paging_that_repeats_a_next_url_fails_instead_of_looping():
+    looping = {"results": [], "next_url": "https://api.massive.com/p?cursor=same"}
+    t = FakeTransport({"/p": looping})
+    with pytest.raises(MarketDataUnavailable, match="loops"):
+        MassiveSource(KEY, transport=t)._paged("/p", {})
+    assert len(t.calls) == 2  # page 1 and the continuation, which points at itself
 
 
 def test_ticker_events_404_means_no_events():

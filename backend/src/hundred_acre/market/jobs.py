@@ -138,9 +138,10 @@ def _backfill(
     Per Ticker period, fetches only Trading Calendar days minus complete or empty Coverage (within the period's dates),
     then writes the Bars and Coverage together so an interrupted run resumes without refetching finished days. A Ticker
     the source cannot answer for is marked failed and retried next run. `build` turns the fetched data into the Bars
-    frame and a per-day Bar count; days without Bars are recorded empty.
+    frame and a per-day Bar count; days without Bars are recorded empty. Prints one progress line per Ticker period
+    it fetches, so a stalled run shows in the logs.
     """
-    for ticker, security_id, valid_from, valid_to in periods:  # each Ticker is fetched only for the days it was in use
+    for n, (ticker, security_id, valid_from, valid_to) in enumerate(periods, 1):  # each Ticker is fetched only for the days it was in use
         missing = [
             d
             for d in days_to_fetch(engine, security_id, interval, start, as_of, today=today)
@@ -151,9 +152,10 @@ def _backfill(
         fetched_at = datetime.now(timezone.utc)
         try:
             fetched = fetch(ticker, missing)
-        except MarketDataUnavailable:
+        except MarketDataUnavailable as exc:
             with engine.begin() as conn:
                 record_coverage(conn, security_id, interval, missing, status="failed", fetched_at=fetched_at)
+            _progress(interval, n, len(periods), ticker, missing, f"failed: {exc}")
             continue
         frame, counts = build(security_id, missing, fetched, fetched_at, ticker)
         replace(lake, frame, [security_id], missing)
@@ -165,6 +167,11 @@ def _backfill(
             record_coverage(
                 conn, security_id, interval, [d for d in missing if d not in counts], status="empty", fetched_at=fetched_at
             )
+        _progress(interval, n, len(periods), ticker, missing, f"{len(frame)} Bars on {len(counts)} days")
+
+
+def _progress(interval: str, n: int, total: int, ticker: str, days: list[date], outcome: str) -> None:
+    print(f"backfill {interval} {n}/{total} {ticker} {days[0]}..{days[-1]} ({len(days)} days): {outcome}", flush=True)
 
 
 def backfill_daily_bars(

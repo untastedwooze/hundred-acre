@@ -20,6 +20,8 @@ BASE_URL = "https://api.massive.com"
 
 _INTRADAY_CHUNK_DAYS = 120  # ~85 trading days x <= 288 five-minute Bars stays under the 50000 limit
 
+MAX_PAGES = 1000  # far beyond any real query; a Request paging past it is looping, not working
+
 Transport = Callable[[str, dict, dict], dict]  # (path, params, headers) -> parsed JSON
 
 
@@ -59,10 +61,14 @@ Pages = list  # raw response bodies (parsed JSON), in page order
 
 @dataclass(frozen=True)
 class Page:
-    """One Massive response: its body and the cursor for the next page, if any."""
+    """One Massive response: its body and where the next page is, if any.
+
+    `next_page` is the relative `path?query` of the response's `next_url`, followed as a whole: Massive can move the
+    continuation into the path (an intraday range's start becomes the next Bar's ms timestamp), not just the cursor.
+    """
 
     body: dict | list
-    next_cursor: str | None = None
+    next_page: str | None = None
 
 
 def _results(pages: Pages) -> list[dict]:
@@ -192,12 +198,21 @@ def market_holidays_request() -> tuple[str, dict]:
     return "/v1/marketstatus/upcoming", {}
 
 
-def _next_cursor(body: object) -> str | None:
-    """The cursor in a response's top-level `next_url`, or None when there is no further page."""
+def _next_page(body: object) -> str | None:
+    """The relative `path?query` of a response's top-level `next_url` (any `apiKey` dropped), or None when there is no
+    further page."""
     url = body.get("next_url") if isinstance(body, dict) else None
-    if not isinstance(url, str):
+    if not isinstance(url, str) or not url:
         return None
-    return urllib.parse.parse_qs(urllib.parse.urlparse(url).query).get("cursor", [None])[0]
+    parts = urllib.parse.urlsplit(url)
+    query = [(k, v) for k, v in urllib.parse.parse_qsl(parts.query, keep_blank_values=True) if k.lower() != "apikey"]
+    return parts.path + ("?" + urllib.parse.urlencode(query) if query else "")
+
+
+def split_page(next_page: str) -> tuple[str, dict]:
+    """A stored `next_page` as the (path, params) to send for it."""
+    parts = urllib.parse.urlsplit(next_page)
+    return parts.path, dict(urllib.parse.parse_qsl(parts.query, keep_blank_values=True))
 
 
 class MassiveSource:
@@ -216,7 +231,7 @@ class MassiveSource:
         return "MassiveSource()"
 
     def call(self, path: str, params: dict | None = None) -> Page:
-        """Make exactly one Call and return its page, including the next cursor (if any)."""
+        """Make exactly one Call and return its page, including where the next page is (if any)."""
         headers = {"Authorization": f"Bearer {self._api_key}"}
         try:
             body = self._transport(path, params or {}, headers)
@@ -224,20 +239,25 @@ class MassiveSource:
             unavailable = MarketDataUnavailable(str(exc).replace(self._api_key, "***"))
             unavailable.status = exc.status  # type: ignore[attr-defined]
             raise unavailable from None
-        return Page(body, _next_cursor(body))
+        return Page(body, _next_page(body))
 
     def _get(self, path: str, params: dict | None = None) -> dict:
         return self.call(path, params).body
 
     def _paged(self, path: str, params: dict) -> Pages:
         pages: Pages = []
-        params = dict(params)
+        sent: set[str] = set()
         while True:
             page = self.call(path, params)
             pages.append(page.body)
-            if not page.next_cursor:
+            if not page.next_page:
                 return pages
-            params["cursor"] = page.next_cursor
+            if page.next_page in sent:
+                raise MarketDataUnavailable(f"Massive paging loops: next_url {page.next_page} was already fetched")
+            if len(pages) >= MAX_PAGES:
+                raise MarketDataUnavailable(f"Massive paging of {path} passed {MAX_PAGES} pages")
+            sent.add(page.next_page)
+            path, params = split_page(page.next_page)
 
     def grouped_daily(self, day: date, *, adjusted: bool, include_otc: bool) -> list[BarData]:
         return parse_bars([self._get(*grouped_daily_request(day, adjusted=adjusted, include_otc=include_otc))])
