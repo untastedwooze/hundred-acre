@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import text
 
 from hundred_acre.market.cli import main
-from hundred_acre.market.lake import read_intraday_bars
+from hundred_acre.market.lake import read_bars, read_intraday_bars
 from hundred_acre.market.source import BarData, FakeMarketDataSource, TickerRecord
 from market_helpers import backfill_daily_bars, load_daily_bars
 
@@ -308,3 +308,31 @@ def test_lowering_n_removes_no_one_and_does_not_look_back(market_engine, lake, m
 
     assert set(on_watchlist(market_engine)) == before
     assert not spy.reads_before(days[10])
+
+
+def test_lowering_n_for_a_night_then_restoring_it_does_not_look_back_again(market_engine, lake, monkeypatch):
+    s, days = long_world({"AAA": 300.0, "BBB": 200.0, "CCC": 100.0}, "CCC")
+    seed_history(s, market_engine, lake)
+    nightly(s, market_engine, lake, monkeypatch, n=2)
+    night1, night2 = date(2026, 11, 16), date(2026, 11, 17)
+    for d in (night1, night2):
+        s.grouped_daily_bars[d] = list(s.grouped_daily_bars[AS_OF])
+    nightly(s, market_engine, lake, monkeypatch, n=1, as_of=night1)
+    spy = RankedRanges(monkeypatch)
+
+    nightly(s, market_engine, lake, monkeypatch, n=2, as_of=night2)
+
+    assert spy.calls and not spy.reads_before(night1 - timedelta(days=40))
+
+
+def test_an_invalid_n_fails_before_any_daily_bars_load(market_engine, lake, monkeypatch, capsys):
+    s = world({"AAA": 300.0})
+    seed_history(s, market_engine, lake)
+    with market_engine.connect() as conn:
+        ids = list(conn.execute(text("SELECT security_id FROM securities")).scalars())
+    assert not read_bars(lake, ids, AS_OF, AS_OF).height
+
+    assert nightly(s, market_engine, lake, monkeypatch, n="0") == 1
+
+    assert "MARKET_WATCHLIST_TOP_N must be a whole number" in capsys.readouterr().err
+    assert not read_bars(lake, ids, AS_OF, AS_OF).height

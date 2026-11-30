@@ -156,7 +156,7 @@ def test_adding_to_the_watchlist_backfills_missing_intraday_history(market_engin
 def test_removed_securities_leave_the_nightly_set_but_keep_their_bars(market_engine, lake):
     source = make_source((utc(MON, 14, 30), bar()), (utc(TUE, 14, 30), bar()))
     sid = watch(source, market_engine, lake, as_of=MON)
-    remove_from_watchlist(market_engine, sid)
+    remove_from_watchlist(market_engine, sid, today=date(2026, 11, 14))
     assert watchlist(market_engine) == []
 
     nightly_intraday_bars(source, TUE, engine=market_engine, lake=lake)
