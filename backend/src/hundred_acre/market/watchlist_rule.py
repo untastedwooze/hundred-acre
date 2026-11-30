@@ -83,7 +83,8 @@ def apply_watchlist_rule(
     Watchlist yet, with the first day it qualified. Returns the ones added.
 
     The first run, and any run with a larger N than the one last evaluated, ranks every day from `history_limit`
-    (ADR-0007). Otherwise only the days after the last one evaluated are ranked. Returns [] when `as_of` is covered.
+    (ADR-0007). The stored N is the highest evaluated, so lowering N for a night and restoring it looks back only once.
+    Otherwise only the days after the last one evaluated are ranked. Returns [] when `as_of` is covered.
     """
     n = top_n_from_env() if top_n is None else top_n
     with engine.connect() as conn:
@@ -116,6 +117,6 @@ def apply_watchlist_rule(
                 "INSERT INTO watchlist_rule_state (top_n, last_evaluated_day) VALUES (:n, :d) "
                 "ON CONFLICT (singleton) DO UPDATE SET top_n = :n, last_evaluated_day = :d"
             ),
-            {"n": n, "d": max(as_of, state.last_evaluated_day) if state else as_of},
+            {"n": max(n, state.top_n) if state else n, "d": max(as_of, state.last_evaluated_day) if state else as_of},
         )
     return added

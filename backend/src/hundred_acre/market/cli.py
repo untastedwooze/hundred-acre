@@ -20,8 +20,8 @@ from hundred_acre.market.history_limit import history_limit, utc_today
 from hundred_acre.market.statistics import refresh_statistics
 from hundred_acre.market.ticker_history import fetch_ticker_history
 from hundred_acre.market.trading_calendar import latest_closed_trading_day
-from hundred_acre.market.watchlist_rule import apply_watchlist_rule
-from hundred_acre.market.watchlist import add_to_watchlist, backfill_watchlist, remove_from_watchlist, watchlist
+from hundred_acre.market.watchlist_rule import apply_watchlist_rule, top_n_from_env
+from hundred_acre.market.watchlist import add_to_watchlist, backfill_watchlist, remove_from_watchlist, watchlist, watchlist_entries, watchlist_exclusions
 
 IDLE_POLL_SECONDS = 1.0
 JOBS = ("reference-sync", "nightly", "weekly", "backfill")
@@ -92,7 +92,14 @@ def main(argv: list[str] | None = None, *, source: MarketDataSource | None = Non
             return 1
 
     if args.command == "watchlist" and args.watchlist_command in ("list", "remove"):
-        return _watchlist_offline(args, engine)
+        return _watchlist_offline(args, engine, clock)
+
+    if args.command == "nightly":
+        try:
+            top_n_from_env()  # fail fast, before any Daily Bars load
+        except ValueError as exc:
+            print(f"market: {exc}", file=sys.stderr)
+            return 1
 
     try:
         engine = engine or create_engine(market_database_url())
@@ -201,7 +208,7 @@ def _request_engine_run(args: argparse.Namespace, engine: Engine | None, request
         time.sleep(IDLE_POLL_SECONDS)
 
 
-def _watchlist_offline(args: argparse.Namespace, engine: Engine | None) -> int:
+def _watchlist_offline(args: argparse.Namespace, engine: Engine | None, clock) -> int:
     """`watchlist list` and `watchlist remove` need only the database, not the data source."""
     try:
         engine = engine or create_engine(market_database_url())
@@ -215,25 +222,15 @@ def _watchlist_offline(args: argparse.Namespace, engine: Engine | None) -> int:
     if security_id is None:
         print(f"market: unknown Ticker {args.ticker!r}", file=sys.stderr)
         return 1
-    remove_from_watchlist(engine, security_id)
+    remove_from_watchlist(engine, security_id, today=utc_today(clock()))
     print(f"removed {args.ticker} (security {security_id}) from the watchlist")
     return 0
 
 
 def _print_watchlist(engine: Engine) -> None:
     """Each entry with its provenance, then the Exclusions."""
-    ticker = (
-        "(SELECT ticker FROM ticker_periods p WHERE p.security_id = {t}.security_id "
-        "ORDER BY valid_from DESC NULLS LAST LIMIT 1)"
-    )
-    with engine.connect() as conn:
-        entries = conn.execute(text(
-            f"SELECT {ticker.format(t='w')}, security_id, added_by, added_at, qualified_on, liquidity_rank, avg_dollar_volume "
-            "FROM watchlist w ORDER BY security_id"
-        )).all()
-        exclusions = conn.execute(text(
-            f"SELECT {ticker.format(t='e')}, security_id, excluded_on FROM watchlist_exclusions e ORDER BY security_id"
-        )).all()
+    entries = watchlist_entries(engine)
+    exclusions = watchlist_exclusions(engine)
     for name, security_id, added_by, added_at, qualified_on, rank, dollars in entries:
         if added_by == "rule":
             how = f"rule\tqualified {qualified_on}\trank {rank}\tavg dollar volume {dollars:.2f}"

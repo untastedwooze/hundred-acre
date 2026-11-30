@@ -58,7 +58,7 @@ def backfill_watchlist(source: MarketDataSource, as_of: date, *, engine: Engine,
     return True
 
 
-def remove_from_watchlist(engine: Engine, security_id: int) -> None:
+def remove_from_watchlist(engine: Engine, security_id: int, *, today: date) -> None:
     """Stop nightly Intraday refreshes for the Security and record an Exclusion; its stored Bars and Coverage stay."""
     with engine.begin() as conn:
         conn.execute(text("DELETE FROM watchlist WHERE security_id = :s"), {"s": security_id})
@@ -67,7 +67,7 @@ def remove_from_watchlist(engine: Engine, security_id: int) -> None:
                 "INSERT INTO watchlist_exclusions (security_id, excluded_on) VALUES (:s, :d) "
                 "ON CONFLICT (security_id) DO UPDATE SET excluded_on = EXCLUDED.excluded_on"
             ),
-            {"s": security_id, "d": date.today()},
+            {"s": security_id, "d": today},
         )
 
 
@@ -75,6 +75,29 @@ def watchlist(engine: Engine) -> list[int]:
     """Security ids on the Watchlist."""
     with engine.connect() as conn:
         return list(conn.execute(text("SELECT security_id FROM watchlist ORDER BY security_id")).scalars())
+
+
+_LAST_TICKER = (
+    "(SELECT ticker FROM ticker_periods p WHERE p.security_id = {t}.security_id "
+    "ORDER BY valid_from DESC NULLS LAST LIMIT 1)"
+)
+
+
+def watchlist_entries(engine: Engine) -> list[tuple]:
+    """Each Watchlist entry: (ticker, security_id, added_by, added_at, qualified_on, liquidity_rank, avg_dollar_volume)."""
+    with engine.connect() as conn:
+        return [tuple(r) for r in conn.execute(text(
+            f"SELECT {_LAST_TICKER.format(t='w')}, security_id, added_by, added_at, qualified_on, liquidity_rank, avg_dollar_volume "
+            "FROM watchlist w ORDER BY security_id"
+        ))]
+
+
+def watchlist_exclusions(engine: Engine) -> list[tuple]:
+    """Each Exclusion: (ticker, security_id, excluded_on)."""
+    with engine.connect() as conn:
+        return [tuple(r) for r in conn.execute(text(
+            f"SELECT {_LAST_TICKER.format(t='e')}, security_id, excluded_on FROM watchlist_exclusions e ORDER BY security_id"
+        ))]
 
 
 def non_watchlist_security_ids(engine: Engine, *, skipped_types: tuple[str, ...] = ()) -> list[int]:

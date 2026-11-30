@@ -1,7 +1,7 @@
 """Watchlist Exclusions: Securities removed from the Watchlist by hand, which the Watchlist Rule never adds back (ADR-0007).
 
 Revision ID: 0035
-Revises: 0033
+Revises: 0034
 Create Date: 2026-11-30
 """
 
@@ -9,7 +9,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "0035"
-down_revision = "0034"  # 0034 (rule state, ticket #83) is concurrent; point this at it when the branches merge
+down_revision = "0034"
 branch_labels = None
 depends_on = None
 

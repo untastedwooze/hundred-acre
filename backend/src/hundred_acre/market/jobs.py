@@ -262,7 +262,6 @@ def run_backfill(source: MarketDataSource, as_of: date, *, engine: Engine, lake:
 
 
 DEFAULT_VOLUME_MISMATCH_THRESHOLD = 0.05
-WEEKLY_SKIPPED_TYPES = SKIPPED_TYPES  # these keep Daily Bars but get no Intraday Bars
 
 
 def volume_mismatch_threshold() -> float:
@@ -332,7 +331,7 @@ def run_weekly(
     except Exception as exc:  # whatever the import hit, the rest of the weekly job still runs
         log.warning("Reference Factor Return import failed, using the last good vintage: %s", exc, exc_info=True)
     since = as_of - timedelta(days=7)
-    ids = non_watchlist_security_ids(engine, skipped_types=WEEKLY_SKIPPED_TYPES)
+    ids = non_watchlist_security_ids(engine, skipped_types=SKIPPED_TYPES)
     backfill_intraday_bars(source, as_of, engine=engine, lake=lake, since=since, security_ids=ids)
     _resolve_suspect_days(source, as_of, since, ids, engine=engine, lake=lake)
     refresh_statistics(lake)

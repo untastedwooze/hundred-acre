@@ -5,7 +5,7 @@ from datetime import date
 from sqlalchemy import text
 
 from hundred_acre.market.cli import main
-from test_market_watchlist_rule import AS_OF, nightly, on_watchlist, seed_history, world
+from test_market_watchlist_rule import AS_OF, CLOCK, nightly, on_watchlist, seed_history, world
 
 
 def excluded(engine) -> dict[str, date]:
@@ -17,7 +17,7 @@ def excluded(engine) -> dict[str, date]:
 
 
 def cli(engine, lake, *argv, source=None) -> int:
-    return main(list(argv), source=source, engine=engine, lake=lake)
+    return main(list(argv), source=source, engine=engine, lake=lake, clock=lambda: CLOCK)
 
 
 def rule_world(market_engine, lake, monkeypatch):
@@ -32,7 +32,7 @@ def test_remove_records_an_exclusion_the_rule_does_not_override(market_engine, l
 
     assert cli(market_engine, lake, "watchlist", "remove", "AAA", "--as-of", AS_OF.isoformat()) == 0
     assert set(on_watchlist(market_engine)) == {"BBB"}
-    assert excluded(market_engine) == {"AAA": date.today()}
+    assert excluded(market_engine) == {"AAA": date(2026, 11, 14)}  # the injected clock's day, not the wall clock's
 
     nightly(s, market_engine, lake, monkeypatch)  # AAA still ranks first
     assert set(on_watchlist(market_engine)) == {"BBB"}
@@ -71,4 +71,4 @@ def test_list_shows_provenance_and_a_separate_exclusions_section(market_engine, 
         ("AAA", "rule", f"qualified {AS_OF}", "rank 1", "avg dollar volume 300.00"),
         ("CCC", "hand", f"added {date.today()}"),
     ]
-    assert [line.split("\t")[0::2] for line in lines[split + 1:]] == [["BBB", str(date.today())]]
+    assert [line.split("\t")[0::2] for line in lines[split + 1:]] == [["BBB", "2026-11-14"]]
