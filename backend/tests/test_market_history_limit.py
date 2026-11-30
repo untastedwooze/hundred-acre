@@ -122,7 +122,8 @@ def test_a_paged_request_in_progress_is_not_truncated_when_the_limit_passes_its_
     _at(w, NOON_2026_11_28)
     rid = _ask(w, path)
     with w.db.begin() as conn:
-        conn.execute(text("UPDATE requests SET state = 'in_progress', next_cursor = 'c2' WHERE id = :i"), {"i": rid})
+        conn.execute(text("UPDATE requests SET state = 'in_progress', next_page = :n WHERE id = :i"),
+                     {"n": path + "?cursor=c2", "i": rid})
     w.engine.serve()
     assert [c[1] for c in w.transport.calls] == [path]
     assert w.transport.calls[0][2].get("cursor") == "c2"

@@ -138,8 +138,8 @@ def test_a_paged_query_is_one_request_answered_by_several_calls(world, market_en
     def split(t):
         return {"ticker": t, "execution_date": "2020-01-02", "split_from": 1, "split_to": 2}
 
-    pages = [{"results": [split("A")], "next_url": "https://api.massive.com/v3/x?cursor=c2&limit=1000"},
-             {"results": [split("B")], "next_url": "https://api.massive.com/v3/x?cursor=c3&limit=1000"},
+    pages = [{"results": [split("A")], "next_url": "https://api.massive.com/v3/reference/splits?cursor=c2&limit=1000"},
+             {"results": [split("B")], "next_url": "https://api.massive.com/v3/reference/splits?cursor=c3&limit=1000"},
              {"results": [split("C")]}]
     w = world({"/v3/reference/splits": pages}, per_minute=100)
     assert [s.ticker for s in w.source.splits(date(2020, 1, 1))] == ["A", "B", "C"]
@@ -151,7 +151,7 @@ def test_a_paged_query_is_one_request_answered_by_several_calls(world, market_en
 
 def test_no_more_than_the_configured_calls_in_any_60_seconds_even_across_a_restart(world):
     w = world({"/v3/reference/splits": [
-        {"results": [], "next_url": f"https://api.massive.com/v3/x?cursor=c{i}"} for i in range(1, 7)] + [{"results": []}]}, per_minute=3)
+        {"results": [], "next_url": f"https://api.massive.com/v3/reference/splits?cursor=c{i}"} for i in range(1, 7)] + [{"results": []}]}, per_minute=3)
     from hundred_acre.market.request_engine import enqueue
     enqueue(w.db, "/v3/reference/splits", {}, requester="t", now=w.clock())
     w.engine.serve(until=w.clock() + 1)
@@ -322,7 +322,7 @@ def test_requests_are_served_in_priority_class_order_and_fifo_within_a_class(wor
 def test_a_higher_class_request_gets_in_between_the_pages_of_a_running_lower_one(world):
     from hundred_acre.market.priority import PriorityClass as P
     from hundred_acre.market.request_engine import enqueue
-    pages = [{"results": [], "next_url": "https://api.massive.com/v3/x?cursor=c2&limit=1000"}, {"results": [], "next_url": "https://api.massive.com/v3/x?cursor=c3&limit=1000"}, {"results": []}]
+    pages = [{"results": [], "next_url": "https://api.massive.com/v3/reference/splits?cursor=c2&limit=1000"}, {"results": [], "next_url": "https://api.massive.com/v3/reference/splits?cursor=c3&limit=1000"}, {"results": []}]
     w = world({"/v3/reference/splits": pages, "/watch": {"results": []}}, per_minute=1)
     enqueue(w.db, "/v3/reference/splits", {}, requester="bf", now=w.clock(), priority=P.BACKFILL)
     w.engine.serve(until=w.clock() + 1)  # the backfill's first page only
@@ -370,7 +370,7 @@ def _state(db, request_id):
 
 
 def test_5xx_on_page_two_is_retried_with_backoff_without_refetching_page_one(world):
-    w = world({SPLITS: [{"results": [_split("A")], "next_url": "https://api.massive.com/v3/x?cursor=c2&limit=1000"}, MassiveError("boom", 503),
+    w = world({SPLITS: [{"results": [_split("A")], "next_url": "https://api.massive.com/v3/reference/splits?cursor=c2&limit=1000"}, MassiveError("boom", 503),
                         {"results": [_split("B")]}]}, per_minute=100)
     assert [s.ticker for s in w.source.splits(date(2020, 1, 1))] == ["A", "B"]
     assert [c[2].get("cursor") for c in w.transport.calls] == [None, "c2", "c2"]
@@ -478,7 +478,7 @@ def test_asking_again_after_completion_makes_new_calls(world):
     assert first != second and len(w.transport.calls) == 2
 
 
-PAGES3 = [{"results": [], "next_url": "https://api.massive.com/v3/x?cursor=c2&limit=1000"}, {"results": [], "next_url": "https://api.massive.com/v3/x?cursor=c3&limit=1000"}, {"results": []}]
+PAGES3 = [{"results": [], "next_url": "https://api.massive.com/p?cursor=c2&limit=1000"}, {"results": [], "next_url": "https://api.massive.com/p?cursor=c3&limit=1000"}, {"results": []}]
 
 
 def test_a_request_whose_waiter_stops_renewing_is_abandoned_before_its_next_call(world):
@@ -677,3 +677,70 @@ def test_priority_follows_live_waiters_not_the_highest_ever(world):
 def test_ticker_events_404_through_the_engine_means_no_events(world):
     w = world({"/vX/reference/tickers/AAPw/events": MassiveError("HTTP 404", 404)})
     assert w.source.ticker_events("AAPw") == []
+
+
+AAL_P1 = "/v2/aggs/ticker/AAL/range/5/minute/2025-03-30/2025-07-27"
+AAL_P2 = "/v2/aggs/ticker/AAL/range/5/minute/1753311900000/2025-07-27"
+
+
+def test_a_next_url_that_moves_the_path_is_followed_not_page_1_again(world):
+    """Issue 86: Massive truncates a dense intraday range and puts the continuation in next_url's path."""
+    from hundred_acre.market.request_engine import enqueue
+
+    page1 = {"results": [{"o": 1, "h": 1, "l": 1, "c": 1, "v": 1, "t": 1753311600000}],
+             "next_url": f"https://api.massive.com{AAL_P2}?cursor=YWRqdXN0ZWQ9ZmFsc2UmbGltaXQ9NTAwMDAmc29ydD1hc2M"}
+    page2 = {"results": [{"o": 2, "h": 2, "l": 2, "c": 2, "v": 2, "t": 1753311900000}]}
+    w = world({AAL_P1: page1, AAL_P2: page2}, per_minute=5)
+    enqueue(w.db, AAL_P1, {"adjusted": "false", "sort": "asc", "limit": 50000}, requester="t", now=w.clock())
+    w.engine.serve(until=w.clock() + 120)
+    assert [c[1] for c in w.transport.calls] == [AAL_P1, AAL_P2]
+
+
+def test_a_page_whose_next_url_repeats_the_one_it_was_fetched_with_fails_the_request(world):
+    from hundred_acre.market.request_engine import enqueue
+
+    looping = {"results": [], "next_url": f"https://api.massive.com{AAL_P2}?cursor=same"}
+    w = world({AAL_P1: looping, AAL_P2: looping}, per_minute=5)
+    rid = enqueue(w.db, AAL_P1, {}, requester="t", now=w.clock())
+    w.engine.serve(until=w.clock() + 600)
+    assert [c[1] for c in w.transport.calls] == [AAL_P1, AAL_P2]
+    with w.db.connect() as conn:
+        row = conn.execute(text("SELECT state, last_error FROM requests WHERE id = :i"), {"i": rid}).one()
+    assert row.state == "failed" and "loops" in row.last_error
+
+
+def test_a_request_paging_past_the_page_cap_fails(world, monkeypatch):
+    from hundred_acre.market import request_engine
+    from hundred_acre.market.request_engine import enqueue
+
+    monkeypatch.setattr(request_engine, "MAX_PAGES", 3)
+    pages = [{"results": [], "next_url": f"https://api.massive.com/p?cursor=c{i}"} for i in range(2, 10)]
+    w = world({"/p": pages}, per_minute=100)
+    rid = enqueue(w.db, "/p", {}, requester="t", now=w.clock())
+    w.engine.serve(until=w.clock() + 600)
+    assert len(w.transport.calls) == 3
+    assert _state(w.db, rid)[0] == "failed"
+
+
+def test_migration_0036_fails_unfinished_requests_paging_with_a_bare_cursor(market_db_url):
+    from alembic import command
+    from sqlalchemy import create_engine
+
+    from hundred_acre.market.db import alembic_config, migrate
+
+    command.downgrade(alembic_config(market_db_url), "0035")
+    db = create_engine(market_db_url)
+    try:
+        with db.begin() as conn:
+            for i, (state, cursor) in enumerate([("abandoned", "YWRq"), ("in_progress", "c2"), ("queued", None),
+                                                 ("complete", None)]):
+                conn.execute(text(
+                    "INSERT INTO requests (path, params, identity_key, requester, created_at, priority, state, next_cursor) "
+                    "VALUES ('/p', '{}', :k, 't', 0, 'backfill', :s, :c)"), {"k": f"k{i}", "s": state, "c": cursor})
+        migrate(market_db_url)
+        with db.connect() as conn:
+            rows = conn.execute(text("SELECT state, next_page, last_error FROM requests ORDER BY id")).all()
+        assert [r.state for r in rows] == ["failed", "failed", "queued", "complete"]
+        assert "issue 86" in rows[0].last_error and rows[2].last_error is None
+    finally:
+        db.dispose()

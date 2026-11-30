@@ -19,7 +19,7 @@ from sqlalchemy import Engine, text
 from hundred_acre.market.history_limit import (
     DEFAULT_HISTORY_YEARS, clamp_bar_path, history_limit, history_years_from_env, is_bar_path, utc_today,
 )
-from hundred_acre.market.massive import MassiveSource
+from hundred_acre.market.massive import MAX_PAGES, MassiveSource, split_page
 from hundred_acre.market.priority import PRIORITY_ORDER, PriorityClass
 from hundred_acre.market.source import MarketDataUnavailable
 
@@ -67,7 +67,7 @@ def enqueue_as_waiter(
     """Ask for a Request; returns (request id, waiter id).
 
     An identical Request that is queued or in progress is joined instead of duplicated, and an abandoned one is
-    revived (queued, or in progress from its stored cursor). The Request runs at the highest Priority Class among
+    revived (queued, or in progress from its stored next page). The Request runs at the highest Priority Class among
     its live waiters. With `wait=False` no waiter is registered: the Request is pinned at that Priority Class and is
     never abandoned. At most one non-terminal Request exists per identity (a unique index), so a plain enqueue joins too.
     """
@@ -76,7 +76,7 @@ def enqueue_as_waiter(
         conn.execute(text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": key})
         while True:
             row = conn.execute(text(
-                "SELECT id, priority, state, next_cursor FROM requests "
+                "SELECT id, priority, state, next_page FROM requests "
                 "WHERE identity_key = :k AND state IN ('queued', 'in_progress', 'abandoned') "
                 "ORDER BY id LIMIT 1"), {"k": key}).one_or_none()
             if row is None:
@@ -92,7 +92,7 @@ def enqueue_as_waiter(
             best = min(PriorityClass(row.priority), priority, key=PRIORITY_ORDER.index)
             state = row.state
             if state == "abandoned":
-                state = "in_progress" if row.next_cursor else "queued"
+                state = "in_progress" if row.next_page else "queued"
                 best = priority  # the old waiters are gone; only the reviver's urgency counts
             # Guarded: an engine completion that landed since the read must not be resurrected.
             joined = conn.execute(text(
@@ -251,7 +251,7 @@ class RequestEngine:
                         return made
                     continue
                 pending = conn.execute(text(
-                    "SELECT id, path, params, next_cursor FROM requests "
+                    "SELECT id, path, params, next_page FROM requests "
                     "WHERE state IN ('queued', 'in_progress') AND (retry_at IS NULL OR retry_at <= :now) "
                     "ORDER BY array_position(CAST(:order AS text[]), priority), id LIMIT :n"),
                     {"n": self._max_concurrent, "now": now, "order": [str(p) for p in PRIORITY_ORDER]}).all()
@@ -263,7 +263,7 @@ class RequestEngine:
                     if self._wait(next_retry - now, now, until):
                         return made
                     continue
-                skipped = [r for r in pending if not r.next_cursor and self._sent_path(r.path, now) is None]
+                skipped = [r for r in pending if not r.next_page and self._sent_path(r.path, now) is None]
                 if skipped:
                     self._complete_without_call(skipped, now)
                     continue
@@ -325,7 +325,7 @@ class RequestEngine:
         with self._db.begin() as conn:
             for r in requests:
                 conn.execute(text(
-                    "UPDATE requests SET state = 'complete', next_cursor = NULL, note = :n, finished_at = :now "
+                    "UPDATE requests SET state = 'complete', next_page = NULL, note = :n, finished_at = :now "
                     "WHERE id = :r AND state IN ('queued', 'in_progress')"),
                     {"n": note, "now": now, "r": r.id})
                 conn.execute(text("SELECT pg_notify(:c, :r)"), {"c": NOTIFY_CHANNEL, "r": str(r.id)})
@@ -333,8 +333,10 @@ class RequestEngine:
     def _serve_batch(self, batch: list, now: float) -> None:
         call_ids = {}
         limit = self._limit(now)
-        # A paged Request already under way carries on from its cursor even if the limit has since passed its window.
-        sent = {r.id: self._sent_path(r.path, now) or r.path for r in batch}
+        # A paged Request already under way follows Massive's next_url as a whole (its path can move on too, issue 86),
+        # even if the limit has since passed its window.
+        sent = {r.id: split_page(r.next_page) if r.next_page else (self._sent_path(r.path, now) or r.path, dict(r.params))
+                for r in batch}
         with self._db.begin() as conn:
             for r in batch:
                 page = conn.execute(text(
@@ -342,17 +344,14 @@ class RequestEngine:
                 call_ids[r.id] = (conn.execute(text(
                     "INSERT INTO calls (request_id, page, started_at, sent_path, history_limit) "
                     "VALUES (:r, :p, :now, :sp, :hl) RETURNING id"),
-                    {"r": r.id, "p": page, "now": now, "sp": sent[r.id],
+                    {"r": r.id, "p": page, "now": now, "sp": sent[r.id][0],
                      "hl": limit if is_bar_path(r.path) else None}).scalar_one(), page)
                 conn.execute(text("UPDATE requests SET state = 'in_progress' WHERE id = :r"), {"r": r.id})
 
         def one(r):
-            params = dict(r.params)
-            if r.next_cursor:
-                params["cursor"] = r.next_cursor
             began = self._clock()
             try:
-                return self._massive.call(sent[r.id], params), None, None, self._clock() - began
+                return self._massive.call(*sent[r.id]), None, None, self._clock() - began
             except MarketDataUnavailable as exc:
                 return None, str(exc), getattr(exc, "status", None), self._clock() - began
             except Exception as exc:  # e.g. a 200 with a body that is not JSON: a failed attempt, never an engine crash
@@ -366,9 +365,10 @@ class RequestEngine:
         for r, (page_result, error, status, duration) in zip(batch, results):
             call_id, page = call_ids[r.id]
             self._record(r.id, call_id, page, page_result, error, status, duration,
-                         window=(sent[r.id], limit) if is_bar_path(r.path) else None)
+                         window=(sent[r.id][0], limit) if is_bar_path(r.path) else None, fetched=r.next_page)
 
-    def _record(self, request_id, call_id, page, result, error, status, duration, window=None) -> None:
+    def _record(self, request_id, call_id, page, result, error, status, duration, window=None, fetched=None) -> None:
+        """`fetched` is the next_page this Call was sent for (None for page 1)."""
         body_path = size = None
         if result is not None:
             try:
@@ -386,12 +386,20 @@ class RequestEngine:
             if result is None:
                 self._record_failure(conn, request_id, error, status, window)
                 conn.execute(text("SELECT pg_notify(:c, :r)"), {"c": NOTIFY_CHANNEL, "r": str(request_id)})
-            elif result.next_cursor:
-                conn.execute(text("UPDATE requests SET next_cursor = :c, retry_at = NULL WHERE id = :r"),
-                             {"c": result.next_cursor, "r": request_id})
+            elif result.next_page and (result.next_page == fetched or page >= MAX_PAGES):
+                # Paging that does not end would spend every Call on this Request and starve the rest (issue 86).
+                why = (f"Massive paging loops: next_url {result.next_page} is the page just fetched"
+                       if result.next_page == fetched else f"Massive paging passed {MAX_PAGES} pages")
+                conn.execute(text(
+                    "UPDATE requests SET state = 'failed', last_error = :e, last_status = NULL, finished_at = :now "
+                    "WHERE id = :r"), {"e": why, "now": self._clock(), "r": request_id})
+                conn.execute(text("SELECT pg_notify(:c, :r)"), {"c": NOTIFY_CHANNEL, "r": str(request_id)})
+            elif result.next_page:
+                conn.execute(text("UPDATE requests SET next_page = :c, retry_at = NULL WHERE id = :r"),
+                             {"c": result.next_page, "r": request_id})
             else:
                 conn.execute(text(
-                    "UPDATE requests SET state = 'complete', next_cursor = NULL, last_error = NULL, last_status = NULL, finished_at = :now WHERE id = :r"),
+                    "UPDATE requests SET state = 'complete', next_page = NULL, last_error = NULL, last_status = NULL, finished_at = :now WHERE id = :r"),
                     {"now": self._clock(), "r": request_id})
                 conn.execute(text("SELECT pg_notify(:c, :r)"), {"c": NOTIFY_CHANNEL, "r": str(request_id)})
 
