@@ -68,6 +68,9 @@ def apply_watchlist_rule(engine: Engine, lake: Lake, as_of: date, *, top_n: int 
     """Ranks `as_of`; adds every Security within the top N that is not on the Watchlist yet. Returns the ones added."""
     n = top_n_from_env() if top_n is None else top_n
     ranks = liquidity_ranks(engine, lake, as_of).filter(pl.col("liquidity_rank") <= n)
+    with engine.connect() as conn:  # an Exclusion is never overridden by the rule
+        excluded = set(conn.execute(text("SELECT security_id FROM watchlist_exclusions")).scalars())
+    ranks = ranks.filter(~pl.col("security_id").is_in(excluded))
     added_at = datetime.now(timezone.utc)
     added = []
     with engine.begin() as conn:

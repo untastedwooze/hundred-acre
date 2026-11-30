@@ -208,13 +208,7 @@ def _watchlist_offline(args: argparse.Namespace, engine: Engine | None) -> int:
         print(f"market: {exc}", file=sys.stderr)
         return 1
     if args.watchlist_command == "list":
-        for security_id in watchlist(engine):
-            with engine.connect() as conn:
-                tickers = conn.execute(
-                    text("SELECT ticker FROM ticker_periods WHERE security_id = :s ORDER BY valid_from DESC NULLS LAST LIMIT 1"),
-                    {"s": security_id},
-                ).scalar()
-            print(f"{tickers or '?'}\t{security_id}")
+        _print_watchlist(engine)
         return 0
     security_id = security_on(engine, args.ticker, args.as_of or date.today())
     if security_id is None:
@@ -223,6 +217,32 @@ def _watchlist_offline(args: argparse.Namespace, engine: Engine | None) -> int:
     remove_from_watchlist(engine, security_id)
     print(f"removed {args.ticker} (security {security_id}) from the watchlist")
     return 0
+
+
+def _print_watchlist(engine: Engine) -> None:
+    """Each entry with its provenance, then the Exclusions."""
+    ticker = (
+        "(SELECT ticker FROM ticker_periods p WHERE p.security_id = {t}.security_id "
+        "ORDER BY valid_from DESC NULLS LAST LIMIT 1)"
+    )
+    with engine.connect() as conn:
+        entries = conn.execute(text(
+            f"SELECT {ticker.format(t='w')}, security_id, added_by, added_at, qualified_on, liquidity_rank, avg_dollar_volume "
+            "FROM watchlist w ORDER BY security_id"
+        )).all()
+        exclusions = conn.execute(text(
+            f"SELECT {ticker.format(t='e')}, security_id, excluded_on FROM watchlist_exclusions e ORDER BY security_id"
+        )).all()
+    for name, security_id, added_by, added_at, qualified_on, rank, dollars in entries:
+        if added_by == "rule":
+            how = f"rule\tqualified {qualified_on}\trank {rank}\tavg dollar volume {dollars:.2f}"
+        else:
+            how = f"hand\tadded {added_at.date()}"
+        print(f"{name or '?'}\t{security_id}\t{how}")
+    if exclusions:
+        print("Exclusions:")
+        for name, security_id, excluded_on in exclusions:
+            print(f"{name or '?'}\t{security_id}\t{excluded_on}")
 
 
 if __name__ == "__main__":
