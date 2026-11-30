@@ -19,6 +19,7 @@ from hundred_acre.market.source import MarketDataSource, MarketDataUnavailable
 from hundred_acre.market.statistics import refresh_statistics
 from hundred_acre.market.ticker_history import fetch_ticker_history
 from hundred_acre.market.trading_calendar import latest_closed_trading_day
+from hundred_acre.market.watchlist_rule import apply_watchlist_rule
 from hundred_acre.market.watchlist import add_to_watchlist, backfill_watchlist, remove_from_watchlist, watchlist
 
 IDLE_POLL_SECONDS = 1.0
@@ -123,6 +124,8 @@ def main(argv: list[str] | None = None, *, source: MarketDataSource | None = Non
             for security_id in sorted(with_actions & set(result.security_ids.values())):
                 rebuild_adjustment_factors(engine, lake, security_id)
             sync_delistings(engine, lake)
+            added = apply_watchlist_rule(engine, lake, args.as_of)
+            print(f"watchlist rule added {len(added)} securities for {args.as_of}")
             watchlist_source = at_priority(source, PriorityClass.NIGHTLY_WATCHLIST)
             nightly_intraday_bars(watchlist_source, args.as_of, engine=engine, lake=lake)
             print(f"loaded watchlist intraday bars for {args.as_of}")

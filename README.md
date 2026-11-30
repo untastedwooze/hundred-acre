@@ -151,6 +151,7 @@ One long-running Request Engine is the only process that calls Massive; all jobs
 | `MASSIVE_CALLS_PER_MINUTE` | `5` |
 | `MASSIVE_HISTORY_YEARS` | `2` (the History Limit: the Request Engine clamps Bar windows to this many years before today, UTC) |
 | `MASSIVE_MAX_CONCURRENT_CALLS` | `1` |
+| `MARKET_WATCHLIST_TOP_N` | `1000` (the Watchlist Rule's cutoff: nightly adds every Security ranked within the top N by 20-day average dollar volume) |
 | `MARKET_RESPONSES_DIR` | none (required; directory for gzip-compressed response bodies, may point at object storage later) |
 | `MARKET_DATABASE_URL` | `postgresql+psycopg://hundred_acre:hundred_acre@localhost:5433/hundred_acre_market` |
 

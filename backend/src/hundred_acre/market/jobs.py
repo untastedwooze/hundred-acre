@@ -31,6 +31,7 @@ from hundred_acre.market.trading_calendar import (
     CalendarDisagreement, generate_calendar, previous_trading_day, read_trading_calendar,
 )
 from hundred_acre.market.watchlist import non_watchlist_security_ids, watchlist
+from hundred_acre.market.watchlist_rule import SKIPPED_TYPES
 
 SOURCE_NAME = "massive"
 INTRADAY_INTERVAL = "5m"
@@ -261,7 +262,7 @@ def run_backfill(source: MarketDataSource, as_of: date, *, engine: Engine, lake:
 
 
 DEFAULT_VOLUME_MISMATCH_THRESHOLD = 0.05
-WEEKLY_SKIPPED_TYPES = ("warrant", "unit", "right")  # these keep Daily Bars but get no Intraday Bars
+WEEKLY_SKIPPED_TYPES = SKIPPED_TYPES  # these keep Daily Bars but get no Intraday Bars
 
 
 def volume_mismatch_threshold() -> float:
