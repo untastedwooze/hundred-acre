@@ -77,10 +77,10 @@ def _guard_key() -> int:
     return BACKFILL_LOCK_KEY
 
 
-def test_crontab_runs_the_watchlist_backfill_every_four_hours():
+def test_crontab_runs_the_watchlist_backfill_daily_after_nightly():
     lines = [l for l in CRONTAB.read_text().splitlines() if l.strip() and not l.startswith("#")]
     entry = [l for l in lines if "market watchlist backfill --as-of latest" in l]
-    assert len(entry) == 1 and entry[0].split()[:5] == ["0", "*/4", "*", "*", "*"]
+    assert len(entry) == 1 and entry[0].split()[:5] == ["0", "4", "*", "*", "*"]
     assert "deliberately not scheduled" not in CRONTAB.read_text()
 
 
