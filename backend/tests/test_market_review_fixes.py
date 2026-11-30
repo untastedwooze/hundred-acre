@@ -123,12 +123,12 @@ def test_watchlist_commands_add_list_and_remove(market_engine, lake, capsys):
     capsys.readouterr()
 
     assert main(["watchlist", "list"], engine=market_engine, lake=lake) == 0
-    assert capsys.readouterr().out.split() == ["AAA", str(sid)]
+    assert capsys.readouterr().out.split("\t")[:3] == ["AAA", str(sid), "hand"]
 
     assert main(["watchlist", "remove", "AAA", "--as-of", "2026-11-23"], engine=market_engine, lake=lake) == 0
     capsys.readouterr()
     main(["watchlist", "list"], engine=market_engine, lake=lake)
-    assert capsys.readouterr().out == ""
+    assert capsys.readouterr().out.startswith("Exclusions:\nAAA\t")
 
 
 def test_watchlist_add_unknown_ticker_fails_cleanly(market_engine, lake, capsys):

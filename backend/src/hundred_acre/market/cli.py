@@ -16,10 +16,12 @@ from hundred_acre.market.lake import Lake
 from hundred_acre.market.priority import PriorityClass, at_priority
 from hundred_acre.market.reference import security_on, sync_reference
 from hundred_acre.market.source import MarketDataSource, MarketDataUnavailable
+from hundred_acre.market.history_limit import history_limit, utc_today
 from hundred_acre.market.statistics import refresh_statistics
 from hundred_acre.market.ticker_history import fetch_ticker_history
 from hundred_acre.market.trading_calendar import latest_closed_trading_day
-from hundred_acre.market.watchlist import add_to_watchlist, remove_from_watchlist, watchlist
+from hundred_acre.market.watchlist_rule import apply_watchlist_rule, top_n_from_env
+from hundred_acre.market.watchlist import add_to_watchlist, backfill_watchlist, remove_from_watchlist, watchlist, watchlist_entries, watchlist_exclusions
 
 IDLE_POLL_SECONDS = 1.0
 JOBS = ("reference-sync", "nightly", "weekly", "backfill")
@@ -57,6 +59,8 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("ticker")
         p.add_argument("--as-of", type=date.fromisoformat, default=None, help="date the Ticker is looked up on (default: today)")
     wl_sub.add_parser("list", help="list Watchlist Securities")
+    wb = wl_sub.add_parser("backfill", help="fill missing Intraday history for every Watchlist Security (single instance)")
+    wb.add_argument("--as-of", type=_as_of, required=True, help="as-of trading date, YYYY-MM-DD, or 'latest'")
     return parser
 
 
@@ -88,7 +92,14 @@ def main(argv: list[str] | None = None, *, source: MarketDataSource | None = Non
             return 1
 
     if args.command == "watchlist" and args.watchlist_command in ("list", "remove"):
-        return _watchlist_offline(args, engine)
+        return _watchlist_offline(args, engine, clock)
+
+    if args.command == "nightly":
+        try:
+            top_n_from_env()  # fail fast, before any Daily Bars load
+        except ValueError as exc:
+            print(f"market: {exc}", file=sys.stderr)
+            return 1
 
     try:
         engine = engine or create_engine(market_database_url())
@@ -97,7 +108,7 @@ def main(argv: list[str] | None = None, *, source: MarketDataSource | None = Non
         if hasattr(source, "with_priority"):
             source = source.with_priority(_job_priority(args.command))
         lake = lake or Lake.from_env()
-        if args.command in JOBS and args.as_of is None:
+        if (args.command in JOBS or getattr(args, "watchlist_command", None) == "backfill") and args.as_of is None:
             args.as_of = latest_closed_trading_day(engine, datetime.fromtimestamp(clock(), timezone.utc))
             print(f"--as-of latest resolved to {args.as_of}")
     except RuntimeError as exc:
@@ -121,10 +132,15 @@ def main(argv: list[str] | None = None, *, source: MarketDataSource | None = Non
             for security_id in sorted(with_actions & set(result.security_ids.values())):
                 rebuild_adjustment_factors(engine, lake, security_id)
             sync_delistings(engine, lake)
+            added = apply_watchlist_rule(engine, lake, args.as_of, history_limit(utc_today(clock())))
+            print(f"watchlist rule added {len(added)} securities for {args.as_of}")
             watchlist_source = at_priority(source, PriorityClass.NIGHTLY_WATCHLIST)
             nightly_intraday_bars(watchlist_source, args.as_of, engine=engine, lake=lake)
             print(f"loaded watchlist intraday bars for {args.as_of}")
             refresh_statistics(lake)  # incremental: only Securities whose Bars or factors changed
+        elif args.command == "watchlist" and args.watchlist_command == "backfill":
+            if not backfill_watchlist(source, args.as_of, engine=engine, lake=lake):
+                print("market: a watchlist backfill is already in progress; exiting")
         elif args.command == "watchlist":  # add
             as_of = args.as_of or date.today()
             security_id = add_to_watchlist(source, engine, lake, args.ticker, as_of=as_of)
@@ -192,7 +208,7 @@ def _request_engine_run(args: argparse.Namespace, engine: Engine | None, request
         time.sleep(IDLE_POLL_SECONDS)
 
 
-def _watchlist_offline(args: argparse.Namespace, engine: Engine | None) -> int:
+def _watchlist_offline(args: argparse.Namespace, engine: Engine | None, clock) -> int:
     """`watchlist list` and `watchlist remove` need only the database, not the data source."""
     try:
         engine = engine or create_engine(market_database_url())
@@ -200,21 +216,31 @@ def _watchlist_offline(args: argparse.Namespace, engine: Engine | None) -> int:
         print(f"market: {exc}", file=sys.stderr)
         return 1
     if args.watchlist_command == "list":
-        for security_id in watchlist(engine):
-            with engine.connect() as conn:
-                tickers = conn.execute(
-                    text("SELECT ticker FROM ticker_periods WHERE security_id = :s ORDER BY valid_from DESC NULLS LAST LIMIT 1"),
-                    {"s": security_id},
-                ).scalar()
-            print(f"{tickers or '?'}\t{security_id}")
+        _print_watchlist(engine)
         return 0
     security_id = security_on(engine, args.ticker, args.as_of or date.today())
     if security_id is None:
         print(f"market: unknown Ticker {args.ticker!r}", file=sys.stderr)
         return 1
-    remove_from_watchlist(engine, security_id)
+    remove_from_watchlist(engine, security_id, today=utc_today(clock()))
     print(f"removed {args.ticker} (security {security_id}) from the watchlist")
     return 0
+
+
+def _print_watchlist(engine: Engine) -> None:
+    """Each entry with its provenance, then the Exclusions."""
+    entries = watchlist_entries(engine)
+    exclusions = watchlist_exclusions(engine)
+    for name, security_id, added_by, added_at, qualified_on, rank, dollars in entries:
+        if added_by == "rule":
+            how = f"rule\tqualified {qualified_on}\trank {rank}\tavg dollar volume {dollars:.2f}"
+        else:
+            how = f"hand\tadded {added_at.date()}"
+        print(f"{name or '?'}\t{security_id}\t{how}")
+    if exclusions:
+        print("Exclusions:")
+        for name, security_id, excluded_on in exclusions:
+            print(f"{name or '?'}\t{security_id}\t{excluded_on}")
 
 
 if __name__ == "__main__":

@@ -24,8 +24,11 @@ def add_to_watchlist(source: MarketDataSource, engine: Engine, lake: Lake, ticke
     if security_id is None:
         security_id = _create_security(source, engine, ticker)
     with engine.begin() as conn:
+        conn.execute(text("DELETE FROM watchlist_exclusions WHERE security_id = :s"), {"s": security_id})
+        # A Security already on the Watchlist keeps its first provenance.
         conn.execute(
-            text("INSERT INTO watchlist (security_id) VALUES (:s) ON CONFLICT DO NOTHING"), {"s": security_id}
+            text("INSERT INTO watchlist (security_id, added_by) VALUES (:s, 'hand') ON CONFLICT DO NOTHING"),
+            {"s": security_id},
         )
     from hundred_acre.market.jobs import backfill_intraday_bars  # jobs imports this module
 
@@ -34,16 +37,67 @@ def add_to_watchlist(source: MarketDataSource, engine: Engine, lake: Lake, ticke
     return security_id
 
 
-def remove_from_watchlist(engine: Engine, security_id: int) -> None:
-    """Stop nightly Intraday refreshes for the Security; its stored Bars and Coverage stay."""
+BACKFILL_LOCK_KEY = 0x57415442  # "WATB": held while a `watchlist backfill` runs, so a second run exits at once
+
+
+def backfill_watchlist(source: MarketDataSource, as_of: date, *, engine: Engine, lake: Lake) -> bool:
+    """Fill missing Intraday Coverage for every Watchlist Security back to the History Limit, at backfill priority.
+
+    Covered days are skipped, so a re-run costs nothing and an interrupted one resumes. Single-instance: returns False
+    without doing anything while another run holds the Postgres advisory lock.
+    """
+    from hundred_acre.market.jobs import backfill_intraday_bars  # jobs imports this module
+
+    with engine.connect() as conn:
+        if not conn.execute(text("SELECT pg_try_advisory_lock(:k)"), {"k": BACKFILL_LOCK_KEY}).scalar_one():
+            return False
+        try:
+            backfill_intraday_bars(at_priority(source, PriorityClass.BACKFILL), as_of, engine=engine, lake=lake)
+        finally:
+            conn.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": BACKFILL_LOCK_KEY})
+    return True
+
+
+def remove_from_watchlist(engine: Engine, security_id: int, *, today: date) -> None:
+    """Stop nightly Intraday refreshes for the Security and record an Exclusion; its stored Bars and Coverage stay."""
     with engine.begin() as conn:
         conn.execute(text("DELETE FROM watchlist WHERE security_id = :s"), {"s": security_id})
+        conn.execute(
+            text(
+                "INSERT INTO watchlist_exclusions (security_id, excluded_on) VALUES (:s, :d) "
+                "ON CONFLICT (security_id) DO UPDATE SET excluded_on = EXCLUDED.excluded_on"
+            ),
+            {"s": security_id, "d": today},
+        )
 
 
 def watchlist(engine: Engine) -> list[int]:
     """Security ids on the Watchlist."""
     with engine.connect() as conn:
         return list(conn.execute(text("SELECT security_id FROM watchlist ORDER BY security_id")).scalars())
+
+
+_LAST_TICKER = (
+    "(SELECT ticker FROM ticker_periods p WHERE p.security_id = {t}.security_id "
+    "ORDER BY valid_from DESC NULLS LAST LIMIT 1)"
+)
+
+
+def watchlist_entries(engine: Engine) -> list[tuple]:
+    """Each Watchlist entry: (ticker, security_id, added_by, added_at, qualified_on, liquidity_rank, avg_dollar_volume)."""
+    with engine.connect() as conn:
+        return [tuple(r) for r in conn.execute(text(
+            f"SELECT {_LAST_TICKER.format(t='w')}, security_id, added_by, added_at, qualified_on, liquidity_rank, avg_dollar_volume "
+            "FROM watchlist w ORDER BY security_id"
+        ))]
+
+
+def watchlist_exclusions(engine: Engine) -> list[tuple]:
+    """Each Exclusion: (ticker, security_id, excluded_on)."""
+    with engine.connect() as conn:
+        return [tuple(r) for r in conn.execute(text(
+            f"SELECT {_LAST_TICKER.format(t='e')}, security_id, excluded_on FROM watchlist_exclusions e ORDER BY security_id"
+        ))]
 
 
 def non_watchlist_security_ids(engine: Engine, *, skipped_types: tuple[str, ...] = ()) -> list[int]:
