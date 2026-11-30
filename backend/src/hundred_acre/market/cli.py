@@ -16,6 +16,7 @@ from hundred_acre.market.lake import Lake
 from hundred_acre.market.priority import PriorityClass, at_priority
 from hundred_acre.market.reference import security_on, sync_reference
 from hundred_acre.market.source import MarketDataSource, MarketDataUnavailable
+from hundred_acre.market.history_limit import history_limit, utc_today
 from hundred_acre.market.statistics import refresh_statistics
 from hundred_acre.market.ticker_history import fetch_ticker_history
 from hundred_acre.market.trading_calendar import latest_closed_trading_day
@@ -124,7 +125,7 @@ def main(argv: list[str] | None = None, *, source: MarketDataSource | None = Non
             for security_id in sorted(with_actions & set(result.security_ids.values())):
                 rebuild_adjustment_factors(engine, lake, security_id)
             sync_delistings(engine, lake)
-            added = apply_watchlist_rule(engine, lake, args.as_of)
+            added = apply_watchlist_rule(engine, lake, args.as_of, history_limit(utc_today(clock())))
             print(f"watchlist rule added {len(added)} securities for {args.as_of}")
             watchlist_source = at_priority(source, PriorityClass.NIGHTLY_WATCHLIST)
             nightly_intraday_bars(watchlist_source, args.as_of, engine=engine, lake=lake)
