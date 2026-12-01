@@ -53,6 +53,7 @@ def test_security_detail_has_identity_and_flags(client, world):
     assert body == {
         "security_id": ids["AAA"], "ticker": "AAA", "name": "AAA", "type": "common_stock",
         "issuer": None, "active": True, "provisional": False,
+        "ticker_history": [{"ticker": "AAA", "start": body["ticker_history"][0]["start"]}], "delisting": None,
     }
 
 
@@ -119,3 +120,74 @@ def test_factor_returns_short_of_a_month_end_is_distinct_from_too_little_history
     assert body["series"] == [] and body["empty_reason"] == "factor_returns_not_at_month_end"
     assert thin["empty_reason"] == "too_little_history"
     assert body["message"] != thin["message"] and "month-end" in body["message"] and "month-end" not in thin["message"]
+
+
+def _history_world(market_engine, lake):
+    from sqlalchemy import text
+    from hundred_acre.market.delistings import set_delisting_outcome, sync_delistings
+    from market_helpers import load_daily_bars
+    from hundred_acre.market.reference import sync_reference
+    from hundred_acre.market.source import BarData, FakeMarketDataSource, TickerRecord
+
+    d1, d2 = date(2026, 11, 2), date(2026, 11, 3)
+    s = FakeMarketDataSource()
+    s.tickers_ = [
+        TickerRecord("ATVI", "Activision", "CS", "stocks", "F1", active=False, delisted_date=d2),
+        TickerRecord("PXD", "Pioneer", "CS", "stocks", "F2", active=False, delisted_date=d1),
+        TickerRecord("XOM", "Exxon", "CS", "stocks", "F3"),
+    ]
+    px = lambda t, c: BarData(t, c, c, c, c, 1.0, c, 1)
+    s.grouped_daily_bars[d1] = [px("ATVI", 94.0), px("PXD", 250.0), px("XOM", 100.0)]
+    s.grouped_daily_bars[d2] = [px("ATVI", 94.5), px("XOM", 101.0)]
+    sync_reference(s, market_engine)
+    for d in (d1, d2):
+        load_daily_bars(s, d, engine=market_engine, lake=lake)
+    with market_engine.connect() as c:
+        ids = dict(c.execute(text("SELECT ticker, security_id FROM ticker_periods")).all())
+    sync_delistings(market_engine, lake)
+    return ids, set_delisting_outcome
+
+
+def test_detail_has_ticker_history_oldest_first_and_no_delisting_when_active(client, market_engine, lake):
+    from sqlalchemy import text
+    ids, _ = _history_world(market_engine, lake)
+    with market_engine.begin() as c:
+        c.execute(text("UPDATE ticker_periods SET valid_from = '2020-01-01', valid_to = '2022-06-08' WHERE ticker = 'XOM'"))
+        c.execute(text("INSERT INTO ticker_periods (ticker, security_id, valid_from) VALUES ('XOMX', :i, '2022-06-09')"), {"i": ids["XOM"]})
+    body = client.get(f"/api/market/securities/{ids['XOM']}").json()
+    assert body["ticker"] == "XOMX"
+    assert body["ticker_history"] == [{"ticker": "XOM", "start": "2020-01-01"}, {"ticker": "XOMX", "start": "2022-06-09"}]
+    assert body["delisting"] is None
+
+
+def test_detail_shows_assumed_cash_delisting(client, market_engine, lake):
+    ids, _ = _history_world(market_engine, lake)
+    body = client.get(f"/api/market/securities/{ids['ATVI']}").json()
+    assert body["delisting"] == {
+        "day": "2026-11-03", "outcome": "cash", "cash_per_share": 94.5, "target_security_id": None,
+        "target_ticker": None, "ratio": None, "assumed": True,
+    }
+
+
+def test_detail_shows_confirmed_conversion_with_target_ticker(client, market_engine, lake):
+    ids, set_outcome = _history_world(market_engine, lake)
+    set_outcome(market_engine, ids["PXD"], convert_to=ids["XOM"], ratio=2.3234)
+    d = client.get(f"/api/market/securities/{ids['PXD']}").json()["delisting"]
+    assert (d["outcome"], d["target_security_id"], d["target_ticker"], d["ratio"], d["assumed"], d["cash_per_share"]) == (
+        "conversion", ids["XOM"], "XOM", 2.3234, False, None)
+
+
+def test_detail_shows_worthless_delisting(client, market_engine, lake):
+    ids, set_outcome = _history_world(market_engine, lake)
+    set_outcome(market_engine, ids["PXD"], worthless=True)
+    d = client.get(f"/api/market/securities/{ids['PXD']}").json()["delisting"]
+    assert (d["outcome"], d["assumed"], d["day"]) == ("worthless", False, "2026-11-02")
+
+
+def test_detail_of_a_provisional_security_is_flagged(client, market_engine, lake):
+    from sqlalchemy import text
+    ids, _ = _history_world(market_engine, lake)
+    with market_engine.begin() as c:
+        c.execute(text("UPDATE securities SET verified = false WHERE security_id = :i"), {"i": ids["XOM"]})
+    body = client.get(f"/api/market/securities/{ids['XOM']}").json()
+    assert body["provisional"] is True and body["ticker_history"][0]["ticker"] == "XOM"

@@ -65,6 +65,21 @@ class ResolvedTicker(BaseModel):
     on: str
 
 
+class TickerHistoryEntry(BaseModel):
+    ticker: str
+    start: str | None  # the day it began trading under this Ticker; null if before recorded history
+
+
+class DelistingDetail(BaseModel):
+    day: str  # last trading day
+    outcome: Literal["cash", "conversion", "worthless"]
+    cash_per_share: float | None
+    target_security_id: int | None
+    target_ticker: str | None  # the target Security's current Ticker
+    ratio: float | None
+    assumed: bool  # not confirmed by hand
+
+
 class SecurityDetail(BaseModel):
     security_id: int
     ticker: str | None  # the current Ticker (the latest it traded under); null if it has none
@@ -73,6 +88,8 @@ class SecurityDetail(BaseModel):
     issuer: str | None
     active: bool  # still trading under its current Ticker
     provisional: bool  # not yet matched to a Reference Record
+    ticker_history: list[TickerHistoryEntry]  # oldest first
+    delisting: DelistingDetail | None
 
 
 @lru_cache
@@ -115,11 +132,30 @@ def security_detail(security_id: int, engine: Engine = Depends(get_market_engine
             ),
             {"id": security_id},
         ).one_or_none()
-    if row is None:
-        raise HTTPException(404, f"unknown Security {security_id}")
+        if row is None:
+            raise HTTPException(404, f"unknown Security {security_id}")
+        history = conn.execute(
+            text("SELECT ticker, valid_from FROM ticker_periods WHERE security_id = :id ORDER BY valid_from NULLS FIRST, period_id"),
+            {"id": security_id},
+        ).all()
+        d = conn.execute(
+            text(
+                "SELECT d.delisted_on, d.outcome, d.cash_per_share, d.target_security_id, d.ratio, d.assumed, "
+                "(SELECT ticker FROM ticker_periods WHERE security_id = d.target_security_id "
+                "ORDER BY valid_from DESC NULLS LAST LIMIT 1) AS target_ticker "
+                "FROM delistings d WHERE d.security_id = :id"
+            ),
+            {"id": security_id},
+        ).one_or_none()
+    delisting = None if d is None else {
+        "day": str(d.delisted_on), "outcome": d.outcome, "cash_per_share": d.cash_per_share,
+        "target_security_id": d.target_security_id, "target_ticker": d.target_ticker, "ratio": d.ratio, "assumed": d.assumed,
+    }
     return {
         "security_id": row.security_id, "ticker": row.ticker, "name": row.name, "type": row.type, "issuer": row.issuer,
         "active": row.ticker is not None and row.valid_to is None, "provisional": not row.verified,
+        "ticker_history": [{"ticker": h.ticker, "start": None if h.valid_from is None else str(h.valid_from)} for h in history],
+        "delisting": delisting,
     }
 
 
