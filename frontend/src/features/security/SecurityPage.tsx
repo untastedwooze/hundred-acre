@@ -1,4 +1,4 @@
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { ApiError } from '@/kit/api/client'
 import QueryStatus from '@/kit/QueryStatus'
 import SpendBadge from '@/kit/SpendBadge'
@@ -35,6 +35,7 @@ export default function SecurityPage() {
               {s.active ? 'Active' : 'Delisted'}
             </p>
             {s.provisional ? <p role="note">Provisional: not yet matched to a Reference Record.</p> : null}
+            {s.ticker ? <Link to={`/factors?ticker=${encodeURIComponent(s.ticker)}`}>Factor Exposures</Link> : null}
           </header>
         )}
       </QueryStatus>
