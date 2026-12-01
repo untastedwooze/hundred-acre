@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import HeaderSearch from './HeaderSearch'
 import { useSpendTotal } from '@/features/spend/queries'
 import { formatMoney } from '@/kit/formatters'
 import ThemeSwitcher from '@/kit/ThemeSwitcher'
@@ -13,6 +14,7 @@ export default function Header() {
         <Link to="/factors">Factor Exposures</Link>
         <Link to="/gallery">Gallery</Link>
       </nav>
+      <HeaderSearch />
       <span aria-label="Total Spend">
         {total && (
           <>

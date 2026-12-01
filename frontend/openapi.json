@@ -525,6 +525,77 @@
         "title": "SecurityDetail",
         "type": "object"
       },
+      "SecuritySearchResult": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "matched_ticker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Ticker"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "provisional": {
+            "title": "Provisional",
+            "type": "boolean"
+          },
+          "security_id": {
+            "title": "Security Id",
+            "type": "integer"
+          },
+          "ticker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticker"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "required": [
+          "security_id",
+          "ticker",
+          "matched_ticker",
+          "name",
+          "type",
+          "active",
+          "provisional"
+        ],
+        "title": "SecuritySearchResult",
+        "type": "object"
+      },
       "SeriesPoint": {
         "properties": {
           "dollars": {
@@ -1040,6 +1111,51 @@
           }
         },
         "summary": "Factor Vintage"
+      }
+    },
+    "/api/market/securities": {
+      "get": {
+        "description": "Type-ahead search: Ticker prefix over current and historical Tickers, or a name substring. Best matches first.",
+        "operationId": "search_securities_api_market_securities_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SecuritySearchResult"
+                  },
+                  "title": "Response Search Securities Api Market Securities Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search Securities"
       }
     },
     "/api/market/securities/{security_id}": {
