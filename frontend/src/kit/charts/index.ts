@@ -3,3 +3,4 @@ export type { TimeSeriesChartProps, TimeSeries, TimeSeriesPoint, ChartMarker, Un
 export { default as DivergingChart } from './catalog/DivergingChart'
 export type { DivergingChartProps, DivergingDatum } from './catalog/DivergingChart'
 export { nearestPoint } from './primitives/nearest'
+export { ChartGroup } from './primitives/ChartGroup'
