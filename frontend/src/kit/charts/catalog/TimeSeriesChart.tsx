@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useZoomPan } from '../primitives/useZoomPan'
 import type { Range } from '../primitives/zoom'
 import { scaleLinear, scaleLog, scaleTime } from 'd3-scale'
@@ -8,6 +8,8 @@ import { XAxis, YAxis, type Margin } from '../primitives/axes'
 import { AreaMark, LineMark, type Curve } from '../primitives/marks'
 import { nearestPoint } from '../primitives/nearest'
 import { Legend } from '../primitives/Legend'
+import { ExportButtons } from '../primitives/ExportButtons'
+import { seriesToCsv } from '../primitives/exportData'
 import { Tooltip } from '../primitives/Tooltip'
 import { useContainerWidth } from '../primitives/useContainerWidth'
 
@@ -79,6 +81,7 @@ export default function TimeSeriesChart({
   onTimeRangeChange,
 }: TimeSeriesChartProps) {
   const { ref, width } = useContainerWidth()
+  const svgRef = useRef<SVGSVGElement>(null)
   const [innerCrosshair, setInnerCrosshair] = useState<number | null>(null)
   const controlled = crosshair !== undefined
   const cursor = controlled ? crosshair : innerCrosshair
@@ -213,6 +216,7 @@ export default function TimeSeriesChart({
       }}
     >
       <svg
+        ref={svgRef}
         role="img"
         aria-label={label}
         tabIndex={0}
@@ -262,13 +266,27 @@ export default function TimeSeriesChart({
       {snapped && (
         <Tooltip x={px(snapped.time)} containerWidth={width} heading={formatDate(new Date(snapped.time).toISOString())} rows={rows} />
       )}
-      {series.length > 1 && (
-        <Legend
-          label={`${label} legend`}
-          entries={series.map((s, i) => ({ id: s.id, label: s.label, color: colors[i], hidden: hidden.has(s.id) }))}
-          onToggle={toggle}
-        />
-      )}
+      {/* Below the plot, so the buttons never sit under the tooltip. */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 'var(--space-sm)' }}>
+        {series.length > 1 ? (
+          <Legend
+            label={`${label} legend`}
+            entries={series.map((s, i) => ({ id: s.id, label: s.label, color: colors[i], hidden: hidden.has(s.id) }))}
+            onToggle={toggle}
+          />
+        ) : (
+          <span />
+        )}
+        <div style={{ marginLeft: 'auto', marginTop: 'var(--space-2, 8px)' }}>
+          <ExportButtons
+            label={label}
+            // Only series the legend has not hidden, within the visible range.
+            csv={() => seriesToCsv(visible, unit, zoom ?? undefined)}
+            getSvg={() => svgRef.current}
+            legend={series.length > 1 ? visible.map((s) => ({ label: s.label, color: s.color })) : []}
+          />
+        </div>
+      </div>
     </div>
   )
 }
