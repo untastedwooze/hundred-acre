@@ -142,6 +142,82 @@
         "title": "DailyBars",
         "type": "object"
       },
+      "DelistingDetail": {
+        "properties": {
+          "assumed": {
+            "title": "Assumed",
+            "type": "boolean"
+          },
+          "cash_per_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cash Per Share"
+          },
+          "day": {
+            "title": "Day",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "cash",
+              "conversion",
+              "worthless"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ratio"
+          },
+          "target_security_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Security Id"
+          },
+          "target_ticker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Ticker"
+          }
+        },
+        "required": [
+          "day",
+          "outcome",
+          "cash_per_share",
+          "target_security_id",
+          "target_ticker",
+          "ratio",
+          "assumed"
+        ],
+        "title": "DelistingDetail",
+        "type": "object"
+      },
       "ExposurePoint": {
         "properties": {
           "alpha": {
@@ -527,6 +603,16 @@
             "title": "Active",
             "type": "boolean"
           },
+          "delisting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DelistingDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "issuer": {
             "anyOf": [
               {
@@ -568,6 +654,13 @@
             ],
             "title": "Ticker"
           },
+          "ticker_history": {
+            "items": {
+              "$ref": "#/components/schemas/TickerHistoryEntry"
+            },
+            "title": "Ticker History",
+            "type": "array"
+          },
           "type": {
             "anyOf": [
               {
@@ -587,7 +680,9 @@
           "type",
           "issuer",
           "active",
-          "provisional"
+          "provisional",
+          "ticker_history",
+          "delisting"
         ],
         "title": "SecurityDetail",
         "type": "object"
@@ -913,6 +1008,31 @@
           "feature"
         ],
         "title": "SurfaceSpend",
+        "type": "object"
+      },
+      "TickerHistoryEntry": {
+        "properties": {
+          "start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "start"
+        ],
+        "title": "TickerHistoryEntry",
         "type": "object"
       },
       "TotalSpend": {

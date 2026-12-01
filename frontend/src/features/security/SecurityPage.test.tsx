@@ -9,7 +9,9 @@ const json = (body: unknown) => ({ ok: true, status: 200, json: async () => body
 const detail = {
   security_id: 7, ticker: "META", name: "Meta Platforms", type: "common_stock", issuer: "Meta Platforms Inc",
   active: true, provisional: false,
+  ticker_history: [{ ticker: "FB", start: "2012-05-18" }, { ticker: "META", start: "2022-06-09" }], delisting: null,
 };
+const delisting = { day: "2026-11-03", outcome: "cash", cash_per_share: 94.5, target_security_id: null, target_ticker: null, ratio: null, assumed: false };
 
 function stub(security: { status: number; body?: unknown }) {
   const fetchMock = vi.fn((url: string) => {
@@ -67,4 +69,48 @@ test("carries the SpendBadge for the security surface", async () => {
   renderAt("/securities/7");
   expect(await screen.findByText(/built for/i)).toBeTruthy();
   expect(fetchMock).toHaveBeenCalledWith("/api/spend/surfaces/security");
+});
+
+test("the header shows the Ticker History with dates", async () => {
+  stub({ status: 200, body: detail });
+  renderAt("/securities/7");
+  expect(await screen.findByText(/Ticker History/)).toBeTruthy();
+  expect(screen.getByText(/FB/, { selector: "li *, li" })).toBeTruthy();
+  expect(screen.getByText(/2012-05-18/)).toBeTruthy();
+  expect(screen.getByText(/2022-06-09/)).toBeTruthy();
+});
+
+test("a Delisted Security shows its Delisting day and cash outcome", async () => {
+  stub({ status: 200, body: { ...detail, active: false, delisting } });
+  renderAt("/securities/7");
+  expect(await screen.findByText(/Delisted 2026-11-03/)).toBeTruthy();
+  expect(screen.getByText(/94\.5 per share/)).toBeTruthy();
+  expect(screen.queryByText(/assumed/i)).toBeNull();
+});
+
+test("an assumed Delisting outcome is marked assumed", async () => {
+  stub({ status: 200, body: { ...detail, active: false, delisting: { ...delisting, assumed: true } } });
+  renderAt("/securities/7");
+  expect(await screen.findByText(/assumed/i)).toBeTruthy();
+});
+
+test("a conversion outcome links to the target Security's page", async () => {
+  stub({ status: 200, body: { ...detail, active: false, delisting: { ...delisting, outcome: "conversion", cash_per_share: null, target_security_id: 9, target_ticker: "XOM", ratio: 2.3234 } } });
+  renderAt("/securities/7");
+  const link = await screen.findByRole("link", { name: "XOM" });
+  expect(link.getAttribute("href")).toBe("/securities/9");
+  expect(screen.getByText(/2\.3234/)).toBeTruthy();
+});
+
+test("a worthless outcome says so", async () => {
+  stub({ status: 200, body: { ...detail, active: false, delisting: { ...delisting, outcome: "worthless", cash_per_share: null } } });
+  renderAt("/securities/7");
+  expect(await screen.findByText(/worthless/i)).toBeTruthy();
+});
+
+test("a Provisional Security shows the unverified banner", async () => {
+  stub({ status: 200, body: { ...detail, provisional: true } });
+  renderAt("/securities/7");
+  expect(await screen.findByRole("note")).toBeTruthy();
+  expect(screen.getByText(/not yet been matched to a Reference Record/)).toBeTruthy();
 });

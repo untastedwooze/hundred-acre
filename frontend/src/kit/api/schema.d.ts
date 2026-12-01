@@ -334,6 +334,26 @@ export interface components {
             /** Gaps */
             gaps: string[];
         };
+        /** DelistingDetail */
+        DelistingDetail: {
+            /** Assumed */
+            assumed: boolean;
+            /** Cash Per Share */
+            cash_per_share: number | null;
+            /** Day */
+            day: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "cash" | "conversion" | "worthless";
+            /** Ratio */
+            ratio: number | null;
+            /** Target Security Id */
+            target_security_id: number | null;
+            /** Target Ticker */
+            target_ticker: string | null;
+        };
         /** ExposurePoint */
         ExposurePoint: {
             /** Alpha */
@@ -473,6 +493,7 @@ export interface components {
         SecurityDetail: {
             /** Active */
             active: boolean;
+            delisting: components["schemas"]["DelistingDetail"] | null;
             /** Issuer */
             issuer: string | null;
             /** Name */
@@ -483,6 +504,8 @@ export interface components {
             security_id: number;
             /** Ticker */
             ticker: string | null;
+            /** Ticker History */
+            ticker_history: components["schemas"]["TickerHistoryEntry"][];
             /** Type */
             type: string | null;
         };
@@ -591,6 +614,13 @@ export interface components {
             github_available: boolean;
             /** Surface */
             surface: string;
+        };
+        /** TickerHistoryEntry */
+        TickerHistoryEntry: {
+            /** Start */
+            start: string | null;
+            /** Ticker */
+            ticker: string;
         };
         /** TotalSpend */
         TotalSpend: {
