@@ -21,7 +21,7 @@ export default function SeriesChart({ label, unit, points }: { label: string; un
   const title = `${label}${unit ? ` (${unit})` : ''}`
 
   return (
-    <figure style={{ margin: 0, display: 'inline-block' }}>
+    <figure style={{ margin: 0, width: '100%', maxWidth: W }}>
       <svg role="img" aria-label={`${label} over time`} viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', maxWidth: W, height: 'auto' }}>
         <line x1={PAD.left} x2={W - PAD.right} y1={y(0)} y2={y(0)} stroke="var(--chart-grid)" />
         <text x={PAD.left - 6} y={y(hi)} textAnchor="end" dominantBaseline="middle" fill="var(--chart-axis-label)" style={{ fontSize: "var(--font-size-sm)" }}>{fmt(hi)}</text>

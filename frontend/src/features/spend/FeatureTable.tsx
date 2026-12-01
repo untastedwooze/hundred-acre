@@ -1,3 +1,4 @@
+import ScrollRegion from '@/kit/layout/ScrollRegion'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { formatMoney } from '@/kit/formatters'
@@ -56,7 +57,8 @@ export default function FeatureTable() {
         </p>
       )}
       {report.unpriced_messages > 0 && <p>Warning: {report.unpriced_messages} unpriced messages are not included.</p>}
-      <table>
+      <ScrollRegion label="Features">
+<table>
         <thead>
           <tr>
             <th>Feature</th>
@@ -98,6 +100,7 @@ export default function FeatureTable() {
           </tr>
         </tbody>
       </table>
+</ScrollRegion>
     </section>
   )
 }

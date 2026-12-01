@@ -1,3 +1,4 @@
+import ScrollRegion from '@/kit/layout/ScrollRegion'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { formatMoney, formatDate } from '@/kit/formatters'
@@ -28,7 +29,8 @@ function Breakdown({ id, title, headers, rows }: { id: string; title: string; he
   return (
     <section aria-labelledby={id}>
       <h2 id={id}>{title}</h2>
-      <table>
+      <ScrollRegion label={title}>
+<table>
         <thead>
           <tr>
             {headers.map((h) => (
@@ -46,6 +48,7 @@ function Breakdown({ id, title, headers, rows }: { id: string; title: string; he
           ))}
         </tbody>
       </table>
+</ScrollRegion>
     </section>
   )
 }

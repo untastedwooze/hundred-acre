@@ -1,3 +1,4 @@
+import ScrollRegion from '@/kit/layout/ScrollRegion'
 import { useCallback, useEffect, useState } from 'react'
 import { formatMoney, formatDate } from '@/kit/formatters'
 
@@ -67,7 +68,8 @@ export default function SessionAttributions() {
         <p>{needsReview ? 'Nothing needs review.' : 'No Sessions recorded yet.'}</p>
       )}
       {state.status === 'ok' && state.sessions.length > 0 && (
-        <table>
+        <ScrollRegion label="Sessions">
+<table>
           <thead>
             <tr>
               <th>Session</th>
@@ -108,6 +110,7 @@ export default function SessionAttributions() {
             ))}
           </tbody>
         </table>
+</ScrollRegion>
       )}
     </section>
   )

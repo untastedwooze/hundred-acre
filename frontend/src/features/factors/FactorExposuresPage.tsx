@@ -70,7 +70,7 @@ export default function FactorExposuresPage() {
       )}
       {data && data.series.length === 0 && <p>{data.message}</p>}
       {data && data.series.length > 0 && (
-        <section>
+        <section className="columns">
           {factors.map((f, i) => (
             <SeriesChart
               key={f}
