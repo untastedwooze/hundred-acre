@@ -85,6 +85,24 @@ test("explains why there are no exposures", async () => {
   expect(screen.queryByRole("img")).toBeNull();
 });
 
+test("hovering a rolling chart shows a tooltip with that window's values", async () => {
+  stub(() => exposures("ff6", FF6));
+  renderPage();
+  search("AAA");
+  const alpha = await screen.findByRole("img", { name: /^Alpha over time/ });
+  fireEvent.mouseMove(alpha.parentElement!, { clientX: 1000, clientY: 10 });
+  expect((await screen.findByRole("tooltip")).textContent).toContain("0.03%");
+});
+
+test("a coefficient chart's tooltip uses plain numbers", async () => {
+  stub(() => exposures("ff6", FF6));
+  renderPage();
+  search("AAA");
+  const smb = await screen.findByRole("img", { name: /^SMB over time/ });
+  fireEvent.mouseMove(smb.parentElement!, { clientX: 1000, clientY: 10 });
+  expect((await screen.findByRole("tooltip")).textContent).toContain("SMB: 2.00");
+});
+
 test("says so when the request fails", async () => {
   vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("down")));
   renderPage();

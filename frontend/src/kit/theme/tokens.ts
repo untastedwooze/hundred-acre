@@ -35,6 +35,9 @@ export type Theme = {
   radius: Record<'sm' | 'md' | 'lg', string>
   fontSize: Record<'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl', string>
   font: { sans: string; mono: string; numeric: string }
+  /** Container width below which multi-column layouts collapse to one column. */
+  breakpoint: { phone: string }
+  layout: { pageWidth: string }
   /** Vertical padding of a table row. */
   rowDensity: string
   /** Duration of animations, e.g. '150ms'. Forced to zero under reduced motion. */

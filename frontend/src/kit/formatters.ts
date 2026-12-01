@@ -41,3 +41,8 @@ export function formatTicker(ticker: string): string {
 export function formatCount(count: number): string {
   return signed(count, 0)
 }
+
+/** A plain unitless number (coefficients, ratios) to two decimals. */
+export function formatNumber(value: number): string {
+  return signed(value, 2)
+}

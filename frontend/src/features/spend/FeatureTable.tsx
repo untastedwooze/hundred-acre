@@ -1,12 +1,27 @@
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useFeatures } from './queries'
 import { formatMoney } from '@/kit/formatters'
 import QueryStatus from '@/kit/QueryStatus'
+import { Table, type Column } from '@/kit/Table'
+
+type Feature = NonNullable<ReturnType<typeof useFeatures>['data']>['features'][number]
+
+const columns: Column<Feature>[] = [
+  {
+    id: 'feature',
+    header: 'Feature',
+    unit: 'text',
+    get: (f) => `#${f.issue} ${f.title}`,
+    cell: (f) => <Link to={`/spend/features/${f.issue}`}>{`#${f.issue} ${f.title}`}</Link>,
+  },
+  { id: 'state', header: 'State', unit: 'text', get: (f) => f.state },
+  { id: 'spend', header: 'Spend', unit: 'money', get: (f) => f.dollars },
+  { id: 'build', header: 'Build', unit: 'money', get: (f) => f.build_dollars },
+  { id: 'maintenance', header: 'Maintenance', unit: 'money', get: (f) => f.maintenance_dollars },
+]
 
 export default function FeatureTable() {
   const features = useFeatures()
-  const [descending, setDescending] = useState(true)
 
   return (
     <QueryStatus query={features} loading="Loading Feature Spend..." unavailable="Feature breakdown unavailable">
@@ -20,7 +35,6 @@ export default function FeatureTable() {
           )
         }
 
-        const sorted = [...report.features].sort((a, b) => (Number(a.dollars) - Number(b.dollars)) * (descending ? -1 : 1))
         return (
           <section>
             {!report.github_available && (
@@ -30,48 +44,19 @@ export default function FeatureTable() {
               </p>
             )}
             {report.unpriced_messages > 0 && <p>Warning: {report.unpriced_messages} unpriced messages are not included.</p>}
-            <table>
-              <thead>
-                <tr>
-                  <th>Feature</th>
-                  <th>State</th>
-                  <th aria-sort={descending ? 'descending' : 'ascending'}>
-                    <button onClick={() => setDescending(!descending)}>Spend {descending ? '▼' : '▲'}</button>
-                  </th>
-                  <th>Build</th>
-                  <th>Maintenance</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sorted.map((f) => (
-                  <tr key={f.issue}>
-                    <td>
-                      <Link to={`/spend/features/${f.issue}`}>{`#${f.issue} ${f.title}`}</Link>
-                    </td>
-                    <td>{f.state}</td>
-                    <td>{formatMoney(f.dollars)}</td>
-                    <td>{formatMoney(f.build_dollars)}</td>
-                    <td>{formatMoney(f.maintenance_dollars)}</td>
-                  </tr>
-                ))}
-                {report.unpriced_messages > 0 && (
-                  <tr>
-                    <td>Unpriced usage</td>
-                    <td></td>
-                    <td>{report.unpriced_messages} messages not priced</td>
-                    <td></td>
-                    <td></td>
-                  </tr>
-                )}
-                <tr>
-                  <td>Overhead</td>
-                  <td></td>
-                  <td>{formatMoney(report.overhead_dollars)}</td>
-                  <td></td>
-                  <td></td>
-                </tr>
-              </tbody>
-            </table>
+            <Table
+              name="Spend by Feature"
+              rows={report.features}
+              getRowId={(f) => String(f.issue)}
+              columns={columns}
+              defaultSort={{ id: 'spend', desc: true }}
+              footerRows={[
+                ...(report.unpriced_messages > 0
+                  ? [{ feature: 'Unpriced usage', spend: `${report.unpriced_messages} messages not priced` }]
+                  : []),
+                { feature: 'Overhead', spend: formatMoney(report.overhead_dollars) },
+              ]}
+            />
           </section>
         )
       }}

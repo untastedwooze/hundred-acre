@@ -11,7 +11,7 @@
 }
 
 #root {
-  width: 1126px;
+  width: var(--layout-page-width);
   max-width: 100%;
   margin: 0 auto;
   text-align: center;
@@ -36,18 +36,13 @@ h2 {
 
 h1 {
   font-size: var(--font-size-xxl);
-  margin: var(--space-xl) 0;
-  @media (max-width: 1024px) {
-    margin: var(--space-md) 0;
-  }
+  margin: var(--space-md) 0;
+  overflow-wrap: anywhere;
 }
 h2 {
   font-size: var(--font-size-xl);
   line-height: 118%;
   margin: 0 0 var(--space-sm);
-  @media (max-width: 1024px) {
-    font-size: var(--font-size-lg);
-  }
 }
 p {
   margin: 0;
@@ -85,4 +80,44 @@ time,
 svg text {
   font-family: var(--font-numeric);
   font-variant-numeric: tabular-nums;
+}
+
+/* Layout collapses to one column when a container is narrower than the breakpoint token. */
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm) var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+}
+
+main {
+  padding-inline: var(--space-md);
+  min-width: 0;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--breakpoint-phone)), 1fr));
+  gap: var(--space-md);
+  justify-items: center;
+}
+
+.scroll-region {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm) var(--space-md);
+}
+
+img,
+svg {
+  max-width: 100%;
 }
