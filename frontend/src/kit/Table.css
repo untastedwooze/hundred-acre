@@ -1,0 +1,40 @@
+.kit-table-scroll {
+  max-height: var(--table-max-height, 32rem);
+  overflow: auto;
+}
+.kit-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-sm);
+  color: var(--text-body);
+}
+.kit-table th,
+.kit-table td {
+  padding: var(--row-density) var(--space-md);
+  border-bottom: 1px solid var(--surface-border);
+}
+.kit-table .kit-table-numeric {
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
+}
+.kit-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface-raised);
+  color: var(--text-heading);
+  font-weight: 600;
+}
+.kit-table thead button {
+  all: unset;
+  cursor: pointer;
+}
+.kit-table thead button:focus-visible {
+  outline: 2px solid var(--tone-accent);
+}
+.kit-table tbody tr:nth-child(even) {
+  background: var(--surface-raised);
+}
+.kit-table tfoot td {
+  font-weight: 600;
+}
