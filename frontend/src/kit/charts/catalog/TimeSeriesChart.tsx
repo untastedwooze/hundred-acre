@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { scaleLinear, scaleLog, scaleTime } from 'd3-scale'
 import { extent } from 'd3-array'
-import { formatBps, formatCount, formatDate, formatMoney, formatPercent } from '@/kit/formatters'
+import { formatBps, formatCount, formatDate, formatMoney, formatNumber, formatPercent } from '@/kit/formatters'
 import { XAxis, YAxis, type Margin } from '../primitives/axes'
 import { AreaMark, LineMark, type Curve } from '../primitives/marks'
 import { nearestPoint } from '../primitives/nearest'
 import { Tooltip } from '../primitives/Tooltip'
 import { useContainerWidth } from '../primitives/useContainerWidth'
 
-export type Unit = 'money' | 'percent' | 'bps' | 'count'
+export type Unit = 'money' | 'percent' | 'bps' | 'count' | 'number'
 export type Tone = 'gain' | 'loss' | 'neutral' | 'accent' | 'warning' | 'muted'
 /** `time` is epoch milliseconds. */
 export type TimeSeriesPoint = { time: number; value: number }
@@ -50,6 +50,7 @@ const formatters: Record<Unit, (v: number) => string> = {
   percent: formatPercent,
   bps: formatBps,
   count: formatCount,
+  number: formatNumber,
 }
 
 const HEIGHT = 240

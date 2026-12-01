@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import SpendBadge from '@/kit/SpendBadge'
-import SeriesChart from './SeriesChart'
+import { AlphaChart, FactorExposureChart, RSquaredChart } from './RollingCharts'
 
 type Beta = { factor: string; value: number; t: number }
 type Point = { window_end: string; alpha: number; r_squared: number; betas: Beta[] }
@@ -72,14 +72,14 @@ export default function FactorExposuresPage() {
       {data && data.series.length > 0 && (
         <section className="columns">
           {factors.map((f, i) => (
-            <SeriesChart
+            <FactorExposureChart
               key={f}
-              label={f}
+              factor={f}
               points={data.series.map((p) => ({ date: p.window_end, value: p.betas[i].value }))}
             />
           ))}
-          <SeriesChart label="Alpha" unit="daily" points={data.series.map((p) => ({ date: p.window_end, value: p.alpha }))} />
-          <SeriesChart label="R²" points={data.series.map((p) => ({ date: p.window_end, value: p.r_squared }))} />
+          <AlphaChart points={data.series.map((p) => ({ date: p.window_end, value: p.alpha }))} />
+          <RSquaredChart points={data.series.map((p) => ({ date: p.window_end, value: p.r_squared }))} />
         </section>
       )}
       {data && <p>{data.attribution}</p>}
