@@ -7,6 +7,7 @@ import { formatBps, formatCount, formatDate, formatMoney, formatNumber, formatPe
 import { XAxis, YAxis, type Margin } from '../primitives/axes'
 import { AreaMark, LineMark, type Curve } from '../primitives/marks'
 import { nearestPoint } from '../primitives/nearest'
+import { Legend } from '../primitives/Legend'
 import { Tooltip } from '../primitives/Tooltip'
 import { useContainerWidth } from '../primitives/useContainerWidth'
 
@@ -92,16 +93,30 @@ export default function TimeSeriesChart({
     if (!rangeControlled) setInnerRange(r)
     onTimeRangeChange?.(r)
   }
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set())
+  const toggle = (id: string) =>
+    setHidden((h) => {
+      const next = new Set(h)
+      if (next.has(id)) next.delete(id)
+      else if (series.some((s) => s.id !== id && !next.has(s.id))) next.add(id) // keep one series visible
+      return next
+    })
   const format = formatters[unit]
   const isLog = scale === 'log'
 
+  // The full extent covers every series, hidden or not, so zoom bounds stay stable when toggling.
   const [dataMin = 0, dataMax = 1] = extent(
     series.flatMap((s) => s.points),
     (p) => p.time,
   )
   const full: Range = [dataMin, dataMax]
   const [from, to] = zoom ?? [-Infinity, Infinity]
-  const visible = series.map((s) => ({
+  // Colours follow a series' position in `series`, so hiding one never recolours the others.
+  const colors = series.map(colorOf)
+  const visible = series
+    .map((s, i) => ({ ...s, color: colors[i] }))
+    .filter((s) => !hidden.has(s.id))
+    .map((s) => ({
     ...s,
     points: s.points.filter((p) => p.time >= from && p.time <= to && (!isLog || p.value > 0)),
   }))
@@ -171,9 +186,9 @@ export default function TimeSeriesChart({
   const rows =
     snapped === undefined
       ? []
-      : visible.flatMap((s, i) => {
+      : visible.flatMap((s) => {
           const p = nearestPoint(s.points, snapped.time)
-          return p ? [{ key: s.id, label: s.label, color: colorOf(s, i), value: format(p.value) }] : []
+          return p ? [{ key: s.id, label: s.label, color: s.color, value: format(p.value) }] : []
         })
 
   return (
@@ -221,9 +236,9 @@ export default function TimeSeriesChart({
             </g>
           )
         })}
-        {visible.map((s, i) => {
+        {visible.map((s) => {
           const pts = s.points.map((p) => ({ x: px(p.time), y: y(p.value) }))
-          const color = colorOf(s, i)
+          const color = s.color
           return (
             <g key={s.id} data-series={s.id}>
               {s.mark === 'area' && <AreaMark points={pts} color={color} baseline={baseline} curve={s.curve ?? 'linear'} />}
@@ -237,15 +252,22 @@ export default function TimeSeriesChart({
         {snapped && (
           <g data-crosshair>
             <line x1={px(snapped.time)} x2={px(snapped.time)} y1={MARGIN.top} y2={plotBottom} stroke="var(--chart-crosshair)" />
-            {visible.map((s, i) => {
+            {visible.map((s) => {
               const p = nearestPoint(s.points, snapped.time)
-              return p && <circle key={s.id} cx={px(p.time)} cy={y(p.value)} r={4} fill={colorOf(s, i)} />
+              return p && <circle key={s.id} cx={px(p.time)} cy={y(p.value)} r={4} fill={s.color} />
             })}
           </g>
         )}
       </svg>
       {snapped && (
         <Tooltip x={px(snapped.time)} containerWidth={width} heading={formatDate(new Date(snapped.time).toISOString())} rows={rows} />
+      )}
+      {series.length > 1 && (
+        <Legend
+          label={`${label} legend`}
+          entries={series.map((s, i) => ({ id: s.id, label: s.label, color: colors[i], hidden: hidden.has(s.id) }))}
+          onToggle={toggle}
+        />
       )}
     </div>
   )
