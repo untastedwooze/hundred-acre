@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import SessionAttributions from "./SessionAttributions";
+import { AppProviders } from "@/kit/testing";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -36,7 +37,7 @@ function stub(sessions: { low_confidence: boolean }[], post: unknown = ok({})) {
 
 test("lists Sessions with Feature, source and a low-confidence flag", async () => {
   stub([session("aaa", { low_confidence: true }), session("bbb", { source: "manual", target_issue: null, target_title: null })]);
-  render(<SessionAttributions />);
+  render(<SessionAttributions />, { wrapper: AppProviders });
   const rows = (await screen.findAllByRole("row")).slice(1);
   expect(within(rows[0]).getByText("#1 One", { exact: false, selector: "td" })).toBeTruthy();
   expect(within(rows[0]).getByText(/needs review/i)).toBeTruthy();
@@ -46,7 +47,7 @@ test("lists Sessions with Feature, source and a low-confidence flag", async () =
 
 test("the needs-review filter asks the API for low-confidence Sessions only", async () => {
   const fetchMock = stub([session("aaa", { low_confidence: true }), session("bbb")]);
-  render(<SessionAttributions />);
+  render(<SessionAttributions />, { wrapper: AppProviders });
   await screen.findByText("bbb");
   fireEvent.click(screen.getByLabelText(/needs review only/i));
   await waitFor(() => expect(screen.queryByText("bbb")).toBeNull());
@@ -55,7 +56,7 @@ test("the needs-review filter asks the API for low-confidence Sessions only", as
 
 test("re-attribute control posts the chosen Feature, then refreshes", async () => {
   const fetchMock = stub([session("aaa", { low_confidence: true })]);
-  render(<SessionAttributions />);
+  render(<SessionAttributions />, { wrapper: AppProviders });
   const select = await screen.findByLabelText(/re-attribute aaa/i);
   await screen.findByRole("option", { name: "#2 Two" });
   fireEvent.change(select, { target: { value: "2" } });
@@ -69,7 +70,7 @@ test("re-attribute control posts the chosen Feature, then refreshes", async () =
 
 test("choosing Overhead posts a null target", async () => {
   const fetchMock = stub([session("aaa")]);
-  render(<SessionAttributions />);
+  render(<SessionAttributions />, { wrapper: AppProviders });
   const select = await screen.findByLabelText(/re-attribute aaa/i);
   fireEvent.change(select, { target: { value: "overhead" } });
   await waitFor(() =>
@@ -82,7 +83,7 @@ test("choosing Overhead posts a null target", async () => {
 
 test("shows an error when re-attribution fails", async () => {
   stub([session("aaa")], { ok: false, json: async () => ({}) });
-  render(<SessionAttributions />);
+  render(<SessionAttributions />, { wrapper: AppProviders });
   fireEvent.change(await screen.findByLabelText(/re-attribute aaa/i), { target: { value: "overhead" } });
   expect(await screen.findByRole("alert")).toBeTruthy();
 });
