@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import {
   flexRender,
   getCoreRowModel,
@@ -7,6 +7,7 @@ import {
   type ColumnDef,
   type SortingState,
 } from '@tanstack/react-table'
+import { observeElementRect, useVirtualizer } from '@tanstack/react-virtual'
 import { formatBps, formatCount, formatDate, formatMoney, formatPercent, formatTicker } from './formatters'
 import './Table.css'
 
@@ -77,6 +78,12 @@ function pinStyles<R>(columns: Column<R>[]): Map<string, CSSProperties> {
   }
   return out
 }
+/** Rows above which the body is virtualized. */
+export const VIRTUALIZE_ABOVE = 200
+const ROW_ESTIMATE_PX = 37
+/** Viewport height assumed when the scroll element reports none (no layout, e.g. jsdom). */
+const FALLBACK_VIEWPORT_PX = 512
+
 const numericClass = (unit: Unit) => (numeric.includes(unit) ? 'kit-table-numeric' : undefined)
 
 export type TableProps<R> = {
@@ -88,9 +95,11 @@ export type TableProps<R> = {
   defaultSort?: { id: string; desc: boolean }
   /** Rows pinned below the sorted rows, as column id -> content. Never sorted. */
   footerRows?: Record<string, ReactNode>[]
+  /** Row count above which only the visible rows are rendered. Default 200. */
+  virtualizeAbove?: number
 }
 
-export function Table<R>({ name, rows, columns, getRowId, defaultSort, footerRows = [] }: TableProps<R>) {
+export function Table<R>({ name, rows, columns, getRowId, defaultSort, footerRows = [], virtualizeAbove = VIRTUALIZE_ABOVE }: TableProps<R>) {
   const [sorting, setSorting] = useState<SortingState>(defaultSort ? [defaultSort] : [])
   const defs: ColumnDef<R>[] = columns.map((c) => ({
     id: c.id,
@@ -110,6 +119,26 @@ export function Table<R>({ name, rows, columns, getRowId, defaultSort, footerRow
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
   })
+  const sortedRows = table.getRowModel().rows
+  const virtual = sortedRows.length > virtualizeAbove
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const virtualizer = useVirtualizer({
+    count: virtual ? sortedRows.length : 0,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => ROW_ESTIMATE_PX,
+    overscan: 10,
+    // Without layout (jsdom) elements measure 0; keep the estimate rather than collapsing every row.
+    measureElement: (el) => el.getBoundingClientRect().height || ROW_ESTIMATE_PX,
+    initialRect: { width: 0, height: FALLBACK_VIEWPORT_PX },
+    observeElementRect: (instance, cb) =>
+      observeElementRect(instance, (rect) =>
+        cb(rect.height > 0 ? rect : { width: rect.width, height: FALLBACK_VIEWPORT_PX }),
+      ),
+  })
+  const items = virtual ? virtualizer.getVirtualItems() : []
+  const shown = virtual ? items.map((v) => ({ row: sortedRows[v.index], index: v.index })) : sortedRows.map((row, index) => ({ row, index }))
+  const padTop = items.length > 0 ? items[0].start : 0
+  const padBottom = items.length > 0 ? virtualizer.getTotalSize() - items[items.length - 1].end : 0
   const unitOf = new Map(columns.map((c) => [c.id, c.unit]))
   const pins = pinStyles(columns)
   const styleOf = (id: string, unit: Unit): CSSProperties => ({
@@ -120,8 +149,8 @@ export function Table<R>({ name, rows, columns, getRowId, defaultSort, footerRow
     [numericClass(unit), pins.has(id) ? 'kit-table-pinned' : undefined].filter(Boolean).join(' ') || undefined
 
   return (
-    <div role="group" aria-label={name} tabIndex={0} className="kit-table-scroll">
-      <table className="kit-table" aria-label={name}>
+    <div ref={scrollRef} role="group" aria-label={name} tabIndex={0} className="kit-table-scroll">
+      <table className="kit-table" aria-label={name} aria-rowcount={virtual ? sortedRows.length + 1 : undefined}>
         <thead>
           {table.getHeaderGroups().map((hg) => (
             <tr key={hg.id}>
@@ -151,8 +180,17 @@ export function Table<R>({ name, rows, columns, getRowId, defaultSort, footerRow
           ))}
         </thead>
         <tbody>
-          {table.getRowModel().rows.map((row) => (
-            <tr key={row.id}>
+          {padTop > 0 && (
+            <tr role="presentation" aria-hidden="true" style={{ height: padTop }} />
+          )}
+          {shown.map(({ row, index }) => (
+            <tr
+              key={row.id}
+              data-index={virtual ? index : undefined}
+              aria-rowindex={virtual ? index + 2 : undefined}
+              ref={virtual ? virtualizer.measureElement : undefined}
+              className={index % 2 === 1 ? 'kit-table-even' : undefined}
+            >
               {row.getVisibleCells().map((cell) => {
                 const unit = unitOf.get(cell.column.id)!
                 return (
@@ -163,6 +201,9 @@ export function Table<R>({ name, rows, columns, getRowId, defaultSort, footerRow
               })}
             </tr>
           ))}
+          {padBottom > 0 && (
+            <tr role="presentation" aria-hidden="true" style={{ height: padBottom }} />
+          )}
         </tbody>
         {footerRows.length > 0 && (
           <tfoot>

@@ -30,6 +30,19 @@ const sampleColumns: Column<SampleRow>[] = [
   { id: 'ticker', header: 'Ticker', unit: 'ticker', get: (r) => r.ticker },
 ]
 
+const TICKERS = ['AAPL', 'MSFT', 'BRK.B', 'NVDA', 'KO']
+/** Deterministic thousands of rows, so the virtualized table is stable in snapshots. */
+const largeRows: SampleRow[] = Array.from({ length: 5000 }, (_, i) => ({
+  id: String(i),
+  name: `Holding ${String(i + 1).padStart(4, '0')}`,
+  money: String(((i * 7919) % 100000) / 100 - 200),
+  percent: (((i * 31) % 2000) - 1000) / 10000,
+  bps: ((i * 13) % 200) - 100,
+  count: (i * 17) % 100000,
+  date: `2026-${String((i % 12) + 1).padStart(2, '0')}-${String((i % 28) + 1).padStart(2, '0')}`,
+  ticker: TICKERS[i % TICKERS.length],
+}))
+
 export type GallerySection = { id: string; title: string; render: () => ReactNode }
 
 /**
@@ -147,13 +160,17 @@ export const sections: GallerySection[] = [
     id: 'table',
     title: 'Table',
     render: () => (
-      <Table
-        name="Sample table"
-        rows={sampleRows}
-        columns={sampleColumns}
-        getRowId={(r) => r.id}
-        defaultSort={{ id: 'money', desc: true }}
-      />
+      <>
+        <Table
+          name="Sample table"
+          rows={sampleRows}
+          columns={sampleColumns}
+          getRowId={(r) => r.id}
+          defaultSort={{ id: 'money', desc: true }}
+        />
+        <h3>Thousands of rows (virtualized)</h3>
+        <Table name="Sample large table" rows={largeRows} columns={sampleColumns} getRowId={(r) => r.id} />
+      </>
     ),
   },
 ]
