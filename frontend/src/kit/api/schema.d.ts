@@ -241,6 +241,50 @@ export interface components {
             /** Target Issue */
             target_issue: number | null;
         };
+        /** Beta */
+        Beta: {
+            /** Factor */
+            factor: string;
+            /** T */
+            t: number;
+            /** Value */
+            value: number;
+        };
+        /** ExposurePoint */
+        ExposurePoint: {
+            /** Alpha */
+            alpha: number;
+            /** Betas */
+            betas: components["schemas"]["Beta"][];
+            /** N Obs */
+            n_obs: number;
+            /** R Squared */
+            r_squared: number;
+            /** T Alpha */
+            t_alpha: number;
+            /** Window End */
+            window_end: string;
+            /** Window Start */
+            window_start: string;
+        };
+        /** FactorExposures */
+        FactorExposures: {
+            /** Attribution */
+            attribution: string;
+            /** Empty Reason */
+            empty_reason: string | null;
+            /** Message */
+            message: string | null;
+            /** Model */
+            model: string;
+            /** Security Id */
+            security_id?: number | null;
+            /** Series */
+            series: components["schemas"]["ExposurePoint"][];
+            /** Ticker */
+            ticker: string;
+            vintage: components["schemas"]["Vintage"] | null;
+        };
         /** FeatureDetail */
         FeatureDetail: {
             /** Build Dollars */
@@ -320,12 +364,26 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** Health */
+        Health: {
+            /** Status */
+            status: string;
+        };
         /** ModelSpend */
         ModelSpend: {
             /** Dollars */
             dollars: string;
             /** Model */
             model: string;
+        };
+        /** ResolvedTicker */
+        ResolvedTicker: {
+            /** On */
+            on: string;
+            /** Security Id */
+            security_id: number;
+            /** Ticker */
+            ticker: string;
         };
         /** SeriesPoint */
         SeriesPoint: {
@@ -442,6 +500,26 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** Vintage */
+        Vintage: {
+            /** Imported At */
+            imported_at: string;
+            /** Through Date */
+            through_date: string;
+            /** Vintage */
+            vintage: string;
+        };
+        /** VintageReport */
+        VintageReport: {
+            /** Attribution */
+            attribution: string;
+            /** Imported At */
+            imported_at: string | null;
+            /** Through Date */
+            through_date: string | null;
+            /** Vintage */
+            vintage: string | null;
+        };
     };
     responses: never;
     parameters: never;
@@ -466,9 +544,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
+                    "application/json": components["schemas"]["Health"];
                 };
             };
         };
@@ -492,9 +568,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["FactorExposures"];
                 };
             };
             /** @description Validation Error */
@@ -523,9 +597,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["VintageReport"];
                 };
             };
         };
@@ -549,9 +621,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ResolvedTicker"];
                 };
             };
             /** @description Validation Error */

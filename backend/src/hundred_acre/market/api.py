@@ -5,6 +5,7 @@ from functools import lru_cache
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from sqlalchemy import Engine, create_engine
 
 from hundred_acre.market.db import market_database_url
@@ -13,6 +14,55 @@ from hundred_acre.market.lake import Lake
 from hundred_acre.market.reference import security_on
 
 router = APIRouter(prefix="/api/market")
+
+
+# Response models exist so the generated OpenAPI schema (and the frontend types made from it) is exact.
+
+
+class Beta(BaseModel):
+    factor: str
+    value: float
+    t: float
+
+
+class ExposurePoint(BaseModel):
+    window_start: str
+    window_end: str
+    n_obs: int
+    alpha: float
+    t_alpha: float
+    r_squared: float
+    betas: list[Beta]
+
+
+class Vintage(BaseModel):
+    vintage: str
+    imported_at: str
+    through_date: str
+
+
+class VintageReport(BaseModel):
+    vintage: str | None
+    imported_at: str | None
+    through_date: str | None
+    attribution: str
+
+
+class FactorExposures(BaseModel):
+    ticker: str
+    model: str
+    vintage: Vintage | None
+    attribution: str
+    series: list[ExposurePoint]
+    security_id: int | None = None
+    empty_reason: str | None
+    message: str | None
+
+
+class ResolvedTicker(BaseModel):
+    ticker: str
+    security_id: int
+    on: str
 
 
 @lru_cache
@@ -32,7 +82,7 @@ def _vintage(lake: Lake) -> dict | None:
     return {"vintage": v.vintage, "imported_at": v.imported_at.isoformat(), "through_date": str(v.last_date)}
 
 
-@router.get("/securities/{ticker}")
+@router.get("/securities/{ticker}", response_model=ResolvedTicker)
 def resolve_ticker(ticker: str, on: date | None = None, engine: Engine = Depends(get_market_engine)) -> dict:
     """The Security a Ticker referred to on a date (default today)."""
     on = on or date.today()
@@ -42,13 +92,13 @@ def resolve_ticker(ticker: str, on: date | None = None, engine: Engine = Depends
     return {"ticker": ticker, "security_id": security_id, "on": str(on)}
 
 
-@router.get("/factors/vintage")
+@router.get("/factors/vintage", response_model=VintageReport)
 def factor_vintage(lake: Lake = Depends(get_lake)) -> dict:
     """The Reference Factor Return vintage in use and its through-date; `vintage` is null before the first import."""
     return {**(_vintage(lake) or {"vintage": None, "imported_at": None, "through_date": None}), "attribution": FRENCH_ATTRIBUTION}
 
 
-@router.get("/factors/exposures")
+@router.get("/factors/exposures", response_model=FactorExposures)
 def factor_exposures(
     ticker: str,
     model: Literal["ff6", "ff3", "capm"] = "ff6",

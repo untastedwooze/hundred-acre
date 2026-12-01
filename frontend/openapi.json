@@ -52,6 +52,152 @@
         "title": "AttributionResult",
         "type": "object"
       },
+      "Beta": {
+        "properties": {
+          "factor": {
+            "title": "Factor",
+            "type": "string"
+          },
+          "t": {
+            "title": "T",
+            "type": "number"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "factor",
+          "value",
+          "t"
+        ],
+        "title": "Beta",
+        "type": "object"
+      },
+      "ExposurePoint": {
+        "properties": {
+          "alpha": {
+            "title": "Alpha",
+            "type": "number"
+          },
+          "betas": {
+            "items": {
+              "$ref": "#/components/schemas/Beta"
+            },
+            "title": "Betas",
+            "type": "array"
+          },
+          "n_obs": {
+            "title": "N Obs",
+            "type": "integer"
+          },
+          "r_squared": {
+            "title": "R Squared",
+            "type": "number"
+          },
+          "t_alpha": {
+            "title": "T Alpha",
+            "type": "number"
+          },
+          "window_end": {
+            "title": "Window End",
+            "type": "string"
+          },
+          "window_start": {
+            "title": "Window Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "window_start",
+          "window_end",
+          "n_obs",
+          "alpha",
+          "t_alpha",
+          "r_squared",
+          "betas"
+        ],
+        "title": "ExposurePoint",
+        "type": "object"
+      },
+      "FactorExposures": {
+        "properties": {
+          "attribution": {
+            "title": "Attribution",
+            "type": "string"
+          },
+          "empty_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Empty Reason"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "security_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Security Id"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/ExposurePoint"
+            },
+            "title": "Series",
+            "type": "array"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          },
+          "vintage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Vintage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "ticker",
+          "model",
+          "vintage",
+          "attribution",
+          "series",
+          "empty_reason",
+          "message"
+        ],
+        "title": "FactorExposures",
+        "type": "object"
+      },
       "FeatureDetail": {
         "properties": {
           "build_dollars": {
@@ -254,6 +400,19 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "Health": {
+        "properties": {
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "Health",
+        "type": "object"
+      },
       "ModelSpend": {
         "properties": {
           "dollars": {
@@ -270,6 +429,29 @@
           "dollars"
         ],
         "title": "ModelSpend",
+        "type": "object"
+      },
+      "ResolvedTicker": {
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "string"
+          },
+          "security_id": {
+            "title": "Security Id",
+            "type": "integer"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "security_id",
+          "on"
+        ],
+        "title": "ResolvedTicker",
         "type": "object"
       },
       "SeriesPoint": {
@@ -599,6 +781,78 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "Vintage": {
+        "properties": {
+          "imported_at": {
+            "title": "Imported At",
+            "type": "string"
+          },
+          "through_date": {
+            "title": "Through Date",
+            "type": "string"
+          },
+          "vintage": {
+            "title": "Vintage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vintage",
+          "imported_at",
+          "through_date"
+        ],
+        "title": "Vintage",
+        "type": "object"
+      },
+      "VintageReport": {
+        "properties": {
+          "attribution": {
+            "title": "Attribution",
+            "type": "string"
+          },
+          "imported_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imported At"
+          },
+          "through_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Through Date"
+          },
+          "vintage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vintage"
+          }
+        },
+        "required": [
+          "vintage",
+          "imported_at",
+          "through_date",
+          "attribution"
+        ],
+        "title": "VintageReport",
+        "type": "object"
       }
     }
   },
@@ -616,11 +870,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Health Api Health Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/Health"
                 }
               }
             },
@@ -682,9 +932,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Factor Exposures Api Market Factors Exposures Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/FactorExposures"
                 }
               }
             },
@@ -713,9 +961,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Factor Vintage Api Market Factors Vintage Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/VintageReport"
                 }
               }
             },
@@ -762,9 +1008,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Resolve Ticker Api Market Securities  Ticker  Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ResolvedTicker"
                 }
               }
             },
