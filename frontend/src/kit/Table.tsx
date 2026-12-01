@@ -5,6 +5,7 @@ import {
   getSortedRowModel,
   useReactTable,
   type ColumnDef,
+  type Row,
   type SortingState,
 } from '@tanstack/react-table'
 import { observeElementRect, useVirtualizer } from '@tanstack/react-virtual'
@@ -28,7 +29,12 @@ export type Column<R> = {
   pinned?: boolean
   /** CSS width (e.g. '7rem'). Required on pinned columns: it fixes the offset of the next pinned column. */
   width?: string
+  /** Subtotal shown on group rows: a built-in by name, or a custom function over the group's rows. */
+  aggregate?: Aggregate<R>
 }
+
+export type BuiltinAggregate = 'sum' | 'mean' | 'min' | 'max' | 'count'
+export type Aggregate<R> = BuiltinAggregate | ((rows: R[]) => number | string)
 
 const numeric: Unit[] = ['money', 'percent', 'bps', 'count']
 
@@ -78,6 +84,78 @@ function pinStyles<R>(columns: Column<R>[]): Map<string, CSSProperties> {
   }
   return out
 }
+function aggregateValue<R>(c: Column<R>, rows: R[]): string | number | undefined {
+  const agg = c.aggregate
+  if (!agg) return undefined
+  if (typeof agg === 'function') return agg(rows)
+  if (agg === 'count') return rows.length
+  const xs = rows.map((r) => Number(c.get(r)))
+  switch (agg) {
+    case 'sum':
+      return xs.reduce((a, b) => a + b, 0)
+    case 'mean':
+      return xs.reduce((a, b) => a + b, 0) / xs.length
+    case 'min':
+      return Math.min(...xs)
+    case 'max':
+      return Math.max(...xs)
+  }
+}
+
+/** A custom aggregation: the mean of `value` weighted by `weight` (e.g. a holdings-weighted yield). */
+export function weightedMean<R>(value: (r: R) => number, weight: (r: R) => number): (rows: R[]) => number {
+  return (rows) => {
+    const w = rows.reduce((a, r) => a + weight(r), 0)
+    return w === 0 ? 0 : rows.reduce((a, r) => a + value(r) * weight(r), 0) / w
+  }
+}
+
+export type PivotRow = { key: string; cells: Record<string, number> }
+
+export type PivotOptions<D> = {
+  row: (d: D) => string
+  rowHeader: string
+  /** The field whose distinct values become columns. */
+  column: (d: D) => string
+  value: (d: D) => number
+  unit: Unit
+  /** Column header for a distinct value. Default: the value itself. */
+  columnHeader?: (key: string) => string
+}
+
+/**
+ * Turns the distinct values of one field into columns. Rows come in first-seen order, columns in sorted
+ * order; records sharing a row and column are summed. The result is plain data, so a user-driven Explorer
+ * could later build it from serialised definitions.
+ */
+export function pivot<D>(data: D[], o: PivotOptions<D>) {
+  const rows = new Map<string, PivotRow>()
+  const colKeys = new Set<string>()
+  for (const d of data) {
+    const rk = o.row(d)
+    const ck = o.column(d)
+    colKeys.add(ck)
+    const row = rows.get(rk) ?? { key: rk, cells: {} }
+    row.cells[ck] = (row.cells[ck] ?? 0) + o.value(d)
+    rows.set(rk, row)
+  }
+  const columns: Column<PivotRow>[] = [
+    { id: 'row', header: o.rowHeader, unit: 'text', get: (r) => r.key, pinned: true, width: '9rem' },
+    ...[...colKeys].sort().map((ck): Column<PivotRow> => ({
+      id: `col:${ck}`,
+      header: o.columnHeader?.(ck) ?? ck,
+      unit: o.unit,
+      get: (r) => r.cells[ck] ?? '',
+      cell: (r) => (ck in r.cells ? format(o.unit, r.cells[ck]) : ''),
+    })),
+  ]
+  return { rows: [...rows.values()], columns, getRowId: (r: PivotRow) => r.key }
+}
+
+type Entry<R> =
+  | { kind: 'group'; key: string; rows: R[]; open: boolean }
+  | { kind: 'row'; row: Row<R> }
+
 /** Rows above which the body is virtualized. */
 export const VIRTUALIZE_ABOVE = 200
 const ROW_ESTIMATE_PX = 37
@@ -97,9 +175,11 @@ export type TableProps<R> = {
   footerRows?: Record<string, ReactNode>[]
   /** Row count above which only the visible rows are rendered. Default 200. */
   virtualizeAbove?: number
+  /** Column id to group by: collapsible group rows with subtotals from the columns' `aggregate`s. */
+  groupBy?: string
 }
 
-export function Table<R>({ name, rows, columns, getRowId, defaultSort, footerRows = [], virtualizeAbove = VIRTUALIZE_ABOVE }: TableProps<R>) {
+export function Table<R>({ name, rows, columns, getRowId, defaultSort, footerRows = [], virtualizeAbove = VIRTUALIZE_ABOVE, groupBy }: TableProps<R>) {
   const [sorting, setSorting] = useState<SortingState>(defaultSort ? [defaultSort] : [])
   const defs: ColumnDef<R>[] = columns.map((c) => ({
     id: c.id,
@@ -119,7 +199,31 @@ export function Table<R>({ name, rows, columns, getRowId, defaultSort, footerRow
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
   })
-  const sortedRows = table.getRowModel().rows
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
+  const groupCol = groupBy ? columns.find((c) => c.id === groupBy) : undefined
+  // The flat visible list: group rows are entries like any other, so virtualization counts them.
+  const entries: Entry<R>[] = []
+  if (groupCol) {
+    const groups = new Map<string, Row<R>[]>()
+    for (const row of table.getRowModel().rows) {
+      const k = String(groupCol.get(row.original))
+      groups.set(k, [...(groups.get(k) ?? []), row])
+    }
+    for (const [key, rs] of groups) {
+      const open = !collapsed.has(key)
+      entries.push({ kind: 'group', key, rows: rs.map((r) => r.original), open })
+      if (open) for (const row of rs) entries.push({ kind: 'row', row })
+    }
+  } else {
+    for (const row of table.getRowModel().rows) entries.push({ kind: 'row', row })
+  }
+  const toggle = (key: string) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev)
+      if (!next.delete(key)) next.add(key)
+      return next
+    })
+  const sortedRows = entries
   const virtual = sortedRows.length > virtualizeAbove
   const scrollRef = useRef<HTMLDivElement>(null)
   const virtualizer = useVirtualizer({
@@ -136,7 +240,7 @@ export function Table<R>({ name, rows, columns, getRowId, defaultSort, footerRow
       ),
   })
   const items = virtual ? virtualizer.getVirtualItems() : []
-  const shown = virtual ? items.map((v) => ({ row: sortedRows[v.index], index: v.index })) : sortedRows.map((row, index) => ({ row, index }))
+  const shown = virtual ? items.map((v) => ({ entry: sortedRows[v.index], index: v.index })) : sortedRows.map((entry, index) => ({ entry, index }))
   const padTop = items.length > 0 ? items[0].start : 0
   const padBottom = items.length > 0 ? virtualizer.getTotalSize() - items[items.length - 1].end : 0
   const unitOf = new Map(columns.map((c) => [c.id, c.unit]))
@@ -183,24 +287,46 @@ export function Table<R>({ name, rows, columns, getRowId, defaultSort, footerRow
           {padTop > 0 && (
             <tr role="presentation" aria-hidden="true" style={{ height: padTop }} />
           )}
-          {shown.map(({ row, index }) => (
-            <tr
-              key={row.id}
-              data-index={virtual ? index : undefined}
-              aria-rowindex={virtual ? index + 2 : undefined}
-              ref={virtual ? virtualizer.measureElement : undefined}
-              className={index % 2 === 1 ? 'kit-table-even' : undefined}
-            >
-              {row.getVisibleCells().map((cell) => {
-                const unit = unitOf.get(cell.column.id)!
-                return (
-                  <td key={cell.id} className={classOf(cell.column.id, unit)} style={styleOf(cell.column.id, unit)}>
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                  </td>
-                )
-              })}
-            </tr>
-          ))}
+          {shown.map(({ entry, index }) => {
+            const common = {
+              'data-index': virtual ? index : undefined,
+              'aria-rowindex': virtual ? index + 2 : undefined,
+              ref: virtual ? virtualizer.measureElement : undefined,
+            }
+            if (entry.kind === 'group') {
+              return (
+                <tr key={`group:${entry.key}`} {...common} className="kit-table-group">
+                  {columns.map((c) => {
+                    const agg = aggregateValue(c, entry.rows)
+                    return (
+                      <td key={c.id} className={classOf(c.id, c.unit)} style={styleOf(c.id, c.unit)}>
+                        {c.id === groupCol!.id ? (
+                          <button type="button" aria-expanded={entry.open} onClick={() => toggle(entry.key)}>
+                            {entry.open ? '▾' : '▸'} {format(c.unit, c.get(entry.rows[0]))} ({entry.rows.length})
+                          </button>
+                        ) : agg === undefined ? null : (
+                          format(c.unit, agg)
+                        )}
+                      </td>
+                    )
+                  })}
+                </tr>
+              )
+            }
+            const { row } = entry
+            return (
+              <tr key={row.id} {...common} className={index % 2 === 1 ? 'kit-table-even' : undefined}>
+                {row.getVisibleCells().map((cell) => {
+                  const unit = unitOf.get(cell.column.id)!
+                  return (
+                    <td key={cell.id} className={classOf(cell.column.id, unit)} style={styleOf(cell.column.id, unit)}>
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </td>
+                  )
+                })}
+              </tr>
+            )
+          })}
           {padBottom > 0 && (
             <tr role="presentation" aria-hidden="true" style={{ height: padBottom }} />
           )}

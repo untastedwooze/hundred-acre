@@ -53,3 +53,14 @@
 .kit-table thead th.kit-table-pinned {
   z-index: 2;
 }
+.kit-table tbody tr.kit-table-group td {
+  font-weight: 600;
+  background: var(--surface-raised);
+}
+.kit-table tbody tr.kit-table-group button {
+  all: unset;
+  cursor: pointer;
+}
+.kit-table tbody tr.kit-table-group button:focus-visible {
+  outline: 2px solid var(--tone-accent);
+}
