@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { formatDollars, formatLocal } from './spend/format'
+import { formatDollars, formatLocal } from '@/kit/format'
 
 type Session = {
   session_id: string

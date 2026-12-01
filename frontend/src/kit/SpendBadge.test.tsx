@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, test, vi } from "vitest";
-import SpendBadge from "./SpendBadge";
+import SpendBadge from "@/kit/SpendBadge";
 
 afterEach(() => vi.unstubAllGlobals());
 

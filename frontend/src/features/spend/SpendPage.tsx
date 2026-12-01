@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import FeatureTable from './FeatureTable'
 import SessionAttributions from './SessionAttributions'
-import CoverageNote from './spend/CoverageNote'
-import CumulativeSpendChart, { type FeatureMarker, type SeriesPoint } from './spend/CumulativeSpendChart'
-import { formatDollars, formatLocal } from './spend/format'
-import SpendBadge from './spend/SpendBadge'
+import CoverageNote from './CoverageNote'
+import CumulativeSpendChart, { type FeatureMarker, type SeriesPoint } from './CumulativeSpendChart'
+import { formatDollars, formatLocal } from '@/kit/format'
+import SpendBadge from '@/kit/SpendBadge'
 
 type Series = { points: SeriesPoint[]; unpriced_messages: number }
 type State = { status: 'loading' } | { status: 'unavailable' } | { status: 'ok'; series: Series }

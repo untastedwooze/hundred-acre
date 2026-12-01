@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
-import App from "./App";
+import App from "@/app/App";
 
 afterEach(() => vi.unstubAllGlobals());
 

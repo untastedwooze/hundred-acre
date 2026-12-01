@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import SpendBadge from './spend/SpendBadge'
-import SeriesChart from './factors/SeriesChart'
+import SpendBadge from '@/kit/SpendBadge'
+import SeriesChart from './SeriesChart'
 
 type Beta = { factor: string; value: number; t: number }
 type Point = { window_end: string; alpha: number; r_squared: number; betas: Beta[] }
