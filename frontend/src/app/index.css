@@ -109,3 +109,18 @@ code {
   padding: 4px 8px;
   background: var(--code-bg);
 }
+
+/* Numeric font token: tabular figures so numbers line up in columns. */
+:root {
+  --font-numeric: var(--sans);
+  --numeric-variant: tabular-nums;
+}
+
+td,
+th,
+time,
+.num,
+svg text {
+  font-family: var(--font-numeric);
+  font-variant-numeric: var(--numeric-variant);
+}

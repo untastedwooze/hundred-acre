@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { formatDollars, formatLocal } from '@/kit/format'
+import { formatMoney, formatDate } from '@/kit/formatters'
 
 type Session = {
   session_id: string
@@ -83,9 +83,9 @@ export default function SessionAttributions() {
               <tr key={s.session_id}>
                 <td>{s.session_id}</td>
                 <td>
-                  <time dateTime={s.last_seen}>{formatLocal(s.last_seen)}</time>
+                  <time dateTime={s.last_seen}>{formatDate(s.last_seen)}</time>
                 </td>
-                <td>{formatDollars(s.dollars)}</td>
+                <td>{formatMoney(s.dollars)}</td>
                 <td>
                   {s.target_issue === null ? 'Overhead' : `#${s.target_issue} ${s.target_title}`}
                   {s.low_confidence && <strong> (needs review)</strong>}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { formatDollars, formatLocal } from '@/kit/format'
+import { formatMoney, formatDate } from '@/kit/formatters'
 
 type Amount = { dollars: string }
 type Detail = {
@@ -78,35 +78,35 @@ export default function FeatureDetailPage() {
       {back}
       <h1>{`#${d.issue} ${d.title}`}</h1>
       <p>
-        <strong>{formatDollars(d.dollars)}</strong> ({d.state})
+        <strong>{formatMoney(d.dollars)}</strong> ({d.state})
       </p>
       <p>
-        Build: {formatDollars(d.build_dollars)} | Maintenance: {formatDollars(d.maintenance_dollars)}
+        Build: {formatMoney(d.build_dollars)} | Maintenance: {formatMoney(d.maintenance_dollars)}
       </p>
       {d.unpriced_messages > 0 && <p role="alert">Warning: {d.unpriced_messages} unpriced messages are not included.</p>}
       <Breakdown
         id="by-stage"
         title="By Stage"
         headers={['Stage', 'Spend']}
-        rows={d.by_stage.map((s) => [s.stage, formatDollars(s.dollars)])}
+        rows={d.by_stage.map((s) => [s.stage, formatMoney(s.dollars)])}
       />
       <Breakdown
         id="by-sub-issue"
         title="By sub-issue"
         headers={['Issue', 'Spend']}
-        rows={d.by_sub_issue.map((s) => [`#${s.issue} ${s.title}`, formatDollars(s.dollars)])}
+        rows={d.by_sub_issue.map((s) => [`#${s.issue} ${s.title}`, formatMoney(s.dollars)])}
       />
       <Breakdown
         id="by-model"
         title="By model"
         headers={['Model', 'Spend']}
-        rows={d.by_model.map((m) => [m.model, formatDollars(m.dollars)])}
+        rows={d.by_model.map((m) => [m.model, formatMoney(m.dollars)])}
       />
       <Breakdown
         id="by-session"
         title="By Session"
         headers={['Session', 'Stage', 'Sub-issue', 'Started', 'Spend']}
-        rows={d.by_session.map((s) => [s.session_id, s.stage, `#${s.sub_issue}`, formatLocal(s.first_seen), formatDollars(s.dollars)])}
+        rows={d.by_session.map((s) => [s.session_id, s.stage, `#${s.sub_issue}`, formatDate(s.first_seen), formatMoney(s.dollars)])}
       />
     </>
   )

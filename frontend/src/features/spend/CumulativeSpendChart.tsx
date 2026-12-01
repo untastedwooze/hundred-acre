@@ -1,4 +1,4 @@
-import { formatDollars, formatLocal } from '@/kit/format'
+import { formatMoney, formatDate } from '@/kit/formatters'
 
 export type SeriesPoint = { timestamp: string; dollars: string }
 
@@ -35,7 +35,7 @@ export default function CumulativeSpendChart({ points, markers = [] }: { points:
       <line x1={PAD.left} x2={W - PAD.right} y1={baseline} y2={baseline} stroke="var(--border)" />
       <line x1={PAD.left} x2={PAD.left} y1={PAD.top} y2={baseline} stroke="var(--border)" />
       <text x={PAD.left - 8} y={y(max)} textAnchor="end" dominantBaseline="middle" fill="var(--text)" fontSize="12">
-        {formatDollars(max)}
+        {formatMoney(max)}
       </text>
       <text x={PAD.left - 8} y={baseline} textAnchor="end" dominantBaseline="middle" fill="var(--text)" fontSize="12">
         $0.00
@@ -47,14 +47,14 @@ export default function CumulativeSpendChart({ points, markers = [] }: { points:
           <g key={m.issue} data-feature-marker>
             <line x1={mx} x2={mx} y1={PAD.top} y2={baseline} stroke="var(--text)" strokeDasharray="4 3" />
             <path d={`M ${mx} ${PAD.top} l -4 -6 h 8 z`} fill="var(--text)" />
-            <title>{`#${m.issue} ${m.title} completed ${formatLocal(m.completed_at)}`}</title>
+            <title>{`#${m.issue} ${m.title} completed ${formatDate(m.completed_at)}`}</title>
           </g>
         )
       })}
       <path d={path} fill="none" stroke="var(--accent)" strokeWidth="2" />
       {points.map((p, i) => (
         <circle key={p.timestamp} cx={x(times[i])} cy={y(values[i])} r="3" fill="var(--accent)">
-          <title>{`${formatLocal(p.timestamp)}: ${formatDollars(p.dollars)}`}</title>
+          <title>{`${formatDate(p.timestamp)}: ${formatMoney(p.dollars)}`}</title>
         </circle>
       ))}
     </svg>
