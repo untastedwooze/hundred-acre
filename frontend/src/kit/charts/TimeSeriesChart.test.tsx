@@ -55,3 +55,75 @@ test('log scale drops non-positive values', () => {
   )
   expect(container.querySelector('[data-series="z"] path')?.getAttribute('d')?.match(/L/g)).toHaveLength(1)
 })
+
+test('double-click asks a controlled chart to reset its time range', () => {
+  const onTimeRangeChange = vi.fn()
+  const { container } = render(
+    <TimeSeriesChart label="Test" unit="count" series={series} timeRange={[0, DAY]} onTimeRangeChange={onTimeRangeChange} />,
+  )
+  expect(container.firstElementChild!.getAttribute('data-range-to')).toBe(String(DAY))
+  fireEvent.doubleClick(container.firstElementChild!)
+  expect(onTimeRangeChange).toHaveBeenCalledWith(null)
+  // Controlled: the chart does not change its own range.
+  expect(container.firstElementChild!.getAttribute('data-range-to')).toBe(String(DAY))
+})
+
+test('exposes an accessible name and is focusable', () => {
+  render(<TimeSeriesChart label="Equity curve" unit="count" series={series} />)
+  const chart = screen.getByRole('img', { name: 'Equity curve' })
+  expect(chart.getAttribute('tabindex')).toBe('0')
+})
+
+test('arrow keys move the focused point and update the tooltip', () => {
+  render(<TimeSeriesChart label="Test" unit="count" series={series} />)
+  const chart = screen.getByRole('img', { name: 'Test' })
+  fireEvent.keyDown(chart, { key: 'ArrowRight' })
+  expect(screen.getByRole('tooltip').textContent).toContain('Alpha: 10')
+  fireEvent.keyDown(chart, { key: 'ArrowRight' })
+  expect(screen.getByRole('tooltip').textContent).toContain('Alpha: 20')
+  fireEvent.keyDown(chart, { key: 'ArrowLeft' })
+  expect(screen.getByRole('tooltip').textContent).toContain('Alpha: 10')
+  fireEvent.keyDown(chart, { key: 'End' })
+  expect(screen.getByRole('tooltip').textContent).toContain('Alpha: 15')
+  fireEvent.keyDown(chart, { key: 'ArrowRight' }) // clamps at the end
+  expect(screen.getByRole('tooltip').textContent).toContain('Alpha: 15')
+  fireEvent.keyDown(chart, { key: 'Escape' })
+  expect(screen.queryByRole('tooltip')).toBeNull()
+})
+
+test('keyboard moves report through onCrosshairChange', () => {
+  const onChange = vi.fn()
+  render(<TimeSeriesChart label="Test" unit="count" series={series} onCrosshairChange={onChange} />)
+  fireEvent.keyDown(screen.getByRole('img', { name: 'Test' }), { key: 'ArrowRight' })
+  expect(onChange).toHaveBeenCalledWith(0)
+})
+
+test('multi-series charts show a legend entry per series; single-series charts do not', () => {
+  const { rerender } = render(<TimeSeriesChart label="Test" unit="count" series={series} />)
+  const group = screen.getByRole('group', { name: 'Test legend' })
+  expect(group.querySelectorAll('button')).toHaveLength(2)
+  expect(screen.getByRole('button', { name: 'Alpha' }).getAttribute('aria-pressed')).toBe('true')
+  rerender(<TimeSeriesChart label="Test" unit="count" series={[series[0]]} />)
+  expect(screen.queryByRole('group', { name: 'Test legend' })).toBeNull()
+})
+
+test('clicking a legend entry hides that series and rescales the axis', () => {
+  const { container } = render(<TimeSeriesChart label="Test" unit="count" series={series} crosshair={DAY} />)
+  const ticks = () => [...container.querySelectorAll('svg text')].map((t) => t.textContent)
+  expect(ticks()).toContain('20')
+  fireEvent.click(screen.getByRole('button', { name: 'Alpha' }))
+  expect(container.querySelector('[data-series="a"]')).toBeNull()
+  expect(container.querySelector('[data-series="b"]')).not.toBeNull()
+  expect(ticks()).not.toContain('20')
+  expect(screen.getByRole('tooltip').textContent).not.toContain('Alpha')
+  expect(screen.getByRole('button', { name: 'Alpha' }).getAttribute('aria-pressed')).toBe('false')
+  fireEvent.click(screen.getByRole('button', { name: 'Alpha' }))
+  expect(container.querySelector('[data-series="a"]')).not.toBeNull()
+})
+
+test('the last visible series cannot be hidden', () => {
+  render(<TimeSeriesChart label="Test" unit="count" series={series} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Alpha' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Beta' }))
+  expect(screen.getByRole('button', { name: 'Beta' }).getAttribute('aria-pressed')).toBe('true')
+})

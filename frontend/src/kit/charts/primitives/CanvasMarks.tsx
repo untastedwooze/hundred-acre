@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { area, curveLinear, curveStepAfter, line } from 'd3-shape'
 import type { Curve } from './marks'
 
@@ -9,7 +9,8 @@ export type CanvasLayer = { id: string; points: Pt[]; color: string; mark: 'line
 /** Draws dense series' marks on a canvas laid under the SVG frame. Colours must be real values (canvas cannot read CSS vars). */
 export function CanvasMarks({ layers, width, height, baseline }: { layers: CanvasLayer[]; width: number; height: number; baseline: number }) {
   const ref = useRef<HTMLCanvasElement>(null)
-  useEffect(() => {
+  // Layout effect: the bitmap is redrawn in the same commit that resizes the canvas, so it is never painted stale.
+  useLayoutEffect(() => {
     const canvas = ref.current
     const ctx = canvas?.getContext('2d')
     if (!canvas || !ctx) return

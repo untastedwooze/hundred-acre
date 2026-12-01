@@ -27,7 +27,8 @@ for (const theme of themes) {
       await expect
         .poll(() =>
           page.evaluate(
-            `[...document.querySelectorAll('svg[role="img"]')].every((s) => Math.abs(Number(s.getAttribute('width')) - s.parentElement.getBoundingClientRect().width) < 1)`,
+            `[...document.querySelectorAll('svg[role="img"]')].every((s) => Math.abs(Number(s.getAttribute('width')) - s.parentElement.getBoundingClientRect().width) < 1) &&
+             [...document.querySelectorAll('canvas[data-canvas-marks]')].every((c) => c.width === Math.round(c.getBoundingClientRect().width * devicePixelRatio))`,
           ),
         )
         .toBe(true)
