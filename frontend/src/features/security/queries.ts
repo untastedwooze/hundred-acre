@@ -8,3 +8,15 @@ export const useSecurity = (securityId: number) =>
     queryFn: () => apiGet('/api/market/securities/{security_id}', { path: { security_id: securityId } }),
     retry: false,
   })
+
+export type PriceBasis = "split" | "total_return" | "unadjusted"
+
+/** A Security's full Daily Bar history on one Price Basis. Each basis is fetched once and kept. */
+export const useDailyBars = (securityId: number, basis: PriceBasis) =>
+  useQuery({
+    queryKey: ["security", securityId, "daily-bars", basis],
+    queryFn: () =>
+      apiGet("/api/market/securities/{security_id}/daily-bars", { path: { security_id: securityId }, query: { basis } }),
+    staleTime: Infinity,
+    retry: false,
+  })

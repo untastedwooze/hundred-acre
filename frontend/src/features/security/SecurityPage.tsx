@@ -2,6 +2,7 @@ import { useParams } from 'react-router-dom'
 import { ApiError } from '@/kit/api/client'
 import QueryStatus from '@/kit/QueryStatus'
 import SpendBadge from '@/kit/SpendBadge'
+import PriceHistory from './PriceHistory'
 import { useSecurity } from './queries'
 
 const label = (type: string | null) => (type ? type.replace(/_/g, ' ') : 'unknown type')
@@ -37,6 +38,7 @@ export default function SecurityPage() {
           </header>
         )}
       </QueryStatus>
+      <PriceHistory securityId={id} />
       <SpendBadge surface="security" />
     </>
   )

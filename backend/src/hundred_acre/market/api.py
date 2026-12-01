@@ -10,8 +10,9 @@ from sqlalchemy import Engine, create_engine, text
 
 from hundred_acre.market.db import market_database_url
 from hundred_acre.market.factors import FACTOR_LABELS, FRENCH_ATTRIBUTION, MODELS, latest_vintage, lookup_factor_exposures
-from hundred_acre.market.lake import Lake
+from hundred_acre.market.lake import Lake, read_bars
 from hundred_acre.market.reference import security_on
+from hundred_acre.market.trading_calendar import read_trading_calendar
 
 router = APIRouter(prefix="/api/market")
 
@@ -75,6 +76,21 @@ class SecurityDetail(BaseModel):
     provisional: bool  # not yet matched to a Reference Record
 
 
+class DailyBarOut(BaseModel):
+    date: str
+    open: float
+    high: float
+    low: float
+    close: float
+    volume: float  # always split-adjusted
+    vwap: float
+
+
+class DailyBars(BaseModel):
+    bars: list[DailyBarOut]
+    gaps: list[str]  # Trading Calendar days between the first and last Bar with no Daily Bar
+
+
 @lru_cache
 def get_market_engine() -> Engine:
     return create_engine(market_database_url())
@@ -120,6 +136,34 @@ def security_detail(security_id: int, engine: Engine = Depends(get_market_engine
     return {
         "security_id": row.security_id, "ticker": row.ticker, "name": row.name, "type": row.type, "issuer": row.issuer,
         "active": row.ticker is not None and row.valid_to is None, "provisional": not row.verified,
+    }
+
+
+_BAR_FIELDS = ["trading_date", "open", "high", "low", "close", "volume", "vwap"]
+
+
+@router.get("/securities/{security_id}/daily-bars", response_model=DailyBars)
+def daily_bars(
+    security_id: int,
+    basis: Literal["split", "total_return", "unadjusted"] = "split",
+    engine: Engine = Depends(get_market_engine),
+    lake: Lake = Depends(get_lake),
+) -> dict:
+    """A Security's full Daily Bar history on a Price Basis (volume is always split-adjusted), plus missing trading days."""
+    with engine.connect() as conn:
+        if conn.execute(text("SELECT 1 FROM securities WHERE security_id = :id"), {"id": security_id}).first() is None:
+            raise HTTPException(404, f"unknown Security {security_id}")
+    df = read_bars(lake, [security_id], date.min, date.max, columns=_BAR_FIELDS, basis="none" if basis == "unadjusted" else basis)
+    if basis == "unadjusted" and df.height:
+        df = df.with_columns(read_bars(lake, [security_id], date.min, date.max, columns=["volume"], basis="split")["volume"])
+    if df.height == 0:
+        return {"bars": [], "gaps": []}
+    days = df["trading_date"].to_list()
+    calendar = read_trading_calendar(engine, days[0], days[-1])["trading_date"].to_list()
+    have = set(days)
+    return {
+        "bars": [{**{k: r[k] for k in _BAR_FIELDS[1:]}, "date": str(r["trading_date"])} for r in df.iter_rows(named=True)],
+        "gaps": [str(d) for d in calendar if d not in have],
     }
 
 
