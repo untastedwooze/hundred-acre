@@ -1,20 +1,10 @@
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useSpendTotal } from '@/features/spend/queries'
 import { formatMoney } from '@/kit/formatters'
-
-type Total = { dollars: string; unpriced_messages: number }
-type State = { status: 'loading' } | { status: 'unavailable' } | { status: 'ok'; total: Total }
-
+import ThemeSwitcher from '@/kit/ThemeSwitcher'
 
 export default function Header() {
-  const [state, setState] = useState<State>({ status: 'loading' })
-
-  useEffect(() => {
-    fetch('/api/spend/total')
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('bad response'))))
-      .then((total: Total) => setState({ status: 'ok', total }))
-      .catch(() => setState({ status: 'unavailable' }))
-  }, [])
+  const { data: total, isError } = useSpendTotal()
 
   return (
     <header>
@@ -23,16 +13,17 @@ export default function Header() {
         <Link to="/factors">Factor Exposures</Link>
       </nav>
       <span aria-label="Total Spend">
-        {state.status === 'ok' && (
+        {total && (
           <>
             <Link to="/spend">
-              Spend to date: <span>{formatMoney(state.total.dollars)}</span>
+              Spend to date: <span>{formatMoney(total.dollars)}</span>
             </Link>
-            {state.total.unpriced_messages > 0 && <em> ({state.total.unpriced_messages} unpriced)</em>}
+            {total.unpriced_messages > 0 && <em> ({total.unpriced_messages} unpriced)</em>}
           </>
         )}
-        {state.status === 'unavailable' && 'Spend unavailable'}
+        {isError && 'Spend unavailable'}
       </span>
+      <ThemeSwitcher />
     </header>
   )
 }

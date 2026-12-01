@@ -103,3 +103,17 @@ describe('startThemeSync', () => {
     sync.stop()
   })
 })
+
+describe("startThemeSync with a manual choice", () => {
+  it("overrides the OS scheme and can be changed live", () => {
+    const media = fakeMedia()
+    media.set(DARK, true)
+    const root = document.createElement("div")
+    const sync = startThemeSync(root, media.matchMedia, "light")
+    expect(sync.getTheme()).toBe(light)
+    sync.setChoice("system")
+    expect(sync.getTheme()).toBe(dark)
+    expect(root.style.getPropertyValue("--surface-bg")).toBe(dark.surface.bg)
+    sync.stop()
+  })
+})

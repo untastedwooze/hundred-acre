@@ -9,9 +9,11 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
-    "start": "vite"
+    "start": "vite",
+    "gen:api": "cd ../backend && uv run python -m hundred_acre.openapi > ../frontend/openapi.json && cd ../frontend && npx --yes -p typescript@5.9.3 -p openapi-typescript@7.13.0 openapi-typescript openapi.json -o src/kit/api/schema.d.ts"
   },
   "dependencies": {
+    "@tanstack/react-query": "^5.108.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.5"
