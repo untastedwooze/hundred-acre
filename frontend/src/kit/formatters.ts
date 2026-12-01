@@ -34,6 +34,11 @@ export function formatDate(iso: string): string {
   return new Date(iso).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })
 }
 
+/** A Security type for display: "common_stock" -> "common stock". */
+export function formatSecurityType(type: string | null): string {
+  return type ? type.replace(/_/g, ' ') : 'unknown type'
+}
+
 export function formatTicker(ticker: string): string {
   return ticker.trim().toUpperCase()
 }

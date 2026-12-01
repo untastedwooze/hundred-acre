@@ -84,6 +84,17 @@ def test_delisting_is_a_row(client, market_engine, world):
         "conversion", world["PARENT"], "PARENT", 2.0, False)
 
 
+def test_unknown_revision_kinds_are_never_shown_as_dividends(client, market_engine, world):
+    from sqlalchemy import text
+    with market_engine.begin() as conn:
+        conn.execute(text("ALTER TABLE corporate_action_revisions DROP CONSTRAINT corporate_action_kind"))
+        conn.execute(text(
+            "INSERT INTO corporate_action_revisions (kind, source_key, revision, security_id, action_date, cash_amount) "
+            "VALUES ('bogus', 'b1', 1, :s, '2026-11-02', 9)"
+        ), {"s": world["LONE"]})
+    assert actions(client, world["LONE"]) == []
+
+
 def test_none_is_an_empty_list_and_unknown_id_is_404(client, world):
     assert actions(client, world["LONE"]) == []
     assert client.get("/api/market/securities/987654/corporate-actions").status_code == 404

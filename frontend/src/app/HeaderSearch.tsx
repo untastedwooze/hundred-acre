@@ -3,6 +3,7 @@ import { useEffect, useId, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { apiGet } from '@/kit/api/client'
 import type { components } from '@/kit/api/schema'
+import { formatSecurityType } from '@/kit/formatters'
 import './HeaderSearch.css'
 
 type Result = components['schemas']['SecuritySearchResult']
@@ -17,8 +18,6 @@ function useDebounced(value: string) {
   }, [value])
   return debounced
 }
-
-const typeLabel = (type: string | null) => (type ? type.replace(/_/g, ' ') : 'unknown type')
 
 /** Type-ahead search for Securities by Ticker (current or historical) or name; opens the Security page. */
 export default function HeaderSearch() {
@@ -95,7 +94,7 @@ export default function HeaderSearch() {
               onMouseEnter={() => setHighlight(i)}
             >
               <strong>{r.matched_ticker ? `${r.matched_ticker} → ${r.ticker}` : r.ticker}</strong> {r.name ?? 'Unnamed'}
-              <small> {typeLabel(r.type)}</small>
+              <small> {formatSecurityType(r.type)}</small>
               {!r.active && <em> inactive</em>}
               {r.provisional && <em> unverified</em>}
             </li>

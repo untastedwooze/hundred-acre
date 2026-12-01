@@ -6,7 +6,7 @@ import { useHealth } from './queries'
 // Each feature's routes load on demand, so visiting one page never downloads another feature.
 const FactorExposuresPage = lazy(() => import('@/features/factors/FactorExposuresPage'))
 const SecurityPage = lazy(() => import('@/features/security/SecurityPage'))
-const SpendRoutes =lazy(() => import('@/features/spend/SpendRoutes'))
+const SpendRoutes = lazy(() => import('@/features/spend/SpendRoutes'))
 const GalleryPage = lazy(() => import('@/features/gallery/GalleryPage'))
 
 function Home() {
