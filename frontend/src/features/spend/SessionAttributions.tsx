@@ -1,3 +1,4 @@
+import ScrollRegion from '@/kit/layout/ScrollRegion'
 import { useState } from 'react'
 import { useFeatures, useReattribute, useSessions } from './queries'
 import { formatMoney, formatDate } from '@/kit/formatters'
@@ -33,7 +34,8 @@ export default function SessionAttributions() {
           if (!body.github_available) return <p role="status">Sessions unavailable</p>
           if (body.sessions.length === 0) return <p>{needsReview ? 'Nothing needs review.' : 'No Sessions recorded yet.'}</p>
           return (
-            <table>
+            <ScrollRegion label="Sessions">
+<table>
               <thead>
                 <tr>
                   <th>Session</th>
@@ -74,6 +76,7 @@ export default function SessionAttributions() {
                 ))}
               </tbody>
             </table>
+</ScrollRegion>
           )
         }}
       </QueryStatus>

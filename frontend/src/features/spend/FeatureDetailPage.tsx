@@ -1,3 +1,4 @@
+import ScrollRegion from '@/kit/layout/ScrollRegion'
 import { Link, useParams } from 'react-router-dom'
 import { useFeatureDetail } from './queries'
 import { ApiError } from '@/kit/api/client'
@@ -8,7 +9,8 @@ function Breakdown({ id, title, headers, rows }: { id: string; title: string; he
   return (
     <section aria-labelledby={id}>
       <h2 id={id}>{title}</h2>
-      <table>
+      <ScrollRegion label={title}>
+<table>
         <thead>
           <tr>
             {headers.map((h) => (
@@ -26,6 +28,7 @@ function Breakdown({ id, title, headers, rows }: { id: string; title: string; he
           ))}
         </tbody>
       </table>
+</ScrollRegion>
     </section>
   )
 }
