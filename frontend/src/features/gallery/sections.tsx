@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { TimeSeriesChart } from '@/kit/charts'
-import { DAY, START, wave } from './samples'
+import { DAY, START, denseWave, wave } from './samples'
 
 export type GallerySection = { id: string; title: string; render: () => ReactNode }
 
@@ -45,6 +45,13 @@ export const sections: GallerySection[] = [
           label="Sample step curve"
           unit="count"
           series={[wave('s', 'Holdings', 10, 4, 0, 20, { curve: 'step', tone: 'accent' })]}
+        />
+        <h3>Dense series (canvas marks)</h3>
+        <TimeSeriesChart
+          label="Sample dense canvas"
+          unit="money"
+          zeroBaseline={false}
+          series={[denseWave('p', 'Price', 100, 30000, { tone: 'accent', mark: 'area' }), denseWave('q', 'Benchmark', 90, 30000)]}
         />
       </>
     ),

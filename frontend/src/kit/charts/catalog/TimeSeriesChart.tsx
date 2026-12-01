@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { scaleLinear, scaleLog, scaleTime } from 'd3-scale'
 import { extent } from 'd3-array'
 import { formatBps, formatCount, formatDate, formatMoney, formatNumber, formatPercent } from '@/kit/formatters'
+import { useTheme } from '@/kit/theme'
+import { CanvasMarks, type CanvasLayer } from '../primitives/CanvasMarks'
 import { XAxis, YAxis, type Margin } from '../primitives/axes'
 import { AreaMark, LineMark, type Curve } from '../primitives/marks'
 import { nearestPoint } from '../primitives/nearest'
@@ -43,6 +45,8 @@ export type TimeSeriesChartProps = {
   onCrosshairChange?: (time: number | null) => void
   /** Visible time range [from, to] in epoch ms. Defaults to the extent of the data. */
   timeRange?: readonly [number, number]
+  /** A series with more visible points than this is drawn on canvas instead of SVG. Default 2000. */
+  canvasThreshold?: number
 }
 
 const formatters: Record<Unit, (v: number) => string> = {
@@ -68,8 +72,10 @@ export default function TimeSeriesChart({
   crosshair,
   onCrosshairChange,
   timeRange,
+  canvasThreshold = 2000,
 }: TimeSeriesChartProps) {
   const { ref, width } = useContainerWidth()
+  const theme = useTheme()
   const [innerCrosshair, setInnerCrosshair] = useState<number | null>(null)
   const controlled = crosshair !== undefined
   const cursor = controlled ? crosshair : innerCrosshair
@@ -117,6 +123,15 @@ export default function TimeSeriesChart({
     if (hit) setCursor(hit.time)
   }
 
+  const dense = visible.map((s) => s.points.length > canvasThreshold)
+  // Canvas cannot read CSS variables, so resolve the same tokens from the active theme object.
+  const canvasColor = (s: TimeSeries, i: number) => (s.tone ? theme.tone[s.tone] : theme.series[i % 8])
+  const layers: CanvasLayer[] = visible.flatMap((s, i) =>
+    dense[i]
+      ? [{ id: s.id, points: s.points.map((p) => ({ x: px(p.time), y: y(p.value) })), color: canvasColor(s, i), mark: s.mark ?? 'line', curve: s.curve ?? 'linear' }]
+      : [],
+  )
+
   const rows =
     snapped === undefined
       ? []
@@ -127,6 +142,7 @@ export default function TimeSeriesChart({
 
   return (
     <div ref={ref} style={{ position: 'relative', width: '100%' }} onMouseMove={onMove} onMouseLeave={() => setCursor(null)}>
+      {layers.length > 0 && <CanvasMarks layers={layers} width={width} height={HEIGHT} baseline={baseline} />}
       <svg role="img" aria-label={label} width={width} height={HEIGHT} viewBox={`0 0 ${width} ${HEIGHT}`} style={{ display: 'block' }}>
         <YAxis scale={y} margin={MARGIN} width={width} format={format} />
         <XAxis scale={x} margin={MARGIN} height={HEIGHT} width={width} />
@@ -142,6 +158,7 @@ export default function TimeSeriesChart({
           )
         })}
         {visible.map((s, i) => {
+          if (dense[i]) return <g key={s.id} data-series={s.id} />
           const pts = s.points.map((p) => ({ x: px(p.time), y: y(p.value) }))
           const color = colorOf(s, i)
           return (
