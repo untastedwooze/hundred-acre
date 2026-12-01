@@ -1,0 +1,74 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { expect, test } from 'vitest'
+import { Table, type Column } from './Table'
+
+type Row = { name: string; price: string; share: number; when: string }
+const rows: Row[] = [
+  { name: 'b', price: '1234.5', share: 0.1, when: '2024-03-05' },
+  { name: 'a', price: '-3', share: 0.25, when: '2024-01-01' },
+  { name: 'c', price: '20', share: 0.0001, when: '2024-02-01' },
+]
+const columns: Column<Row>[] = [
+  { id: 'name', header: 'Name', unit: 'text', get: (r) => r.name },
+  { id: 'price', header: 'Price', unit: 'money', get: (r) => r.price },
+  { id: 'share', header: 'Share', unit: 'percent', get: (r) => r.share },
+  { id: 'when', header: 'When', unit: 'date', get: (r) => r.when },
+]
+const names = () => screen.getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[0].textContent)
+
+test('formats and aligns cells by the column unit type', () => {
+  render(<Table name="Demo" rows={rows} columns={columns} getRowId={(r) => r.name} />)
+  const cells = within(screen.getAllByRole('row')[1]).getAllByRole('cell')
+  expect(cells.map((c) => c.textContent)).toEqual(['b', '$1,234.50', '10.00%', 'Mar 5, 2024'])
+  expect(cells[0].style.textAlign).toBe('left')
+  expect(cells[1].style.textAlign).toBe('right')
+  expect(screen.getByRole('columnheader', { name: /price/i }).style.textAlign).toBe('right')
+  expect(screen.getByText('−$3.00')).toBeTruthy()
+})
+
+test('is a named table', () => {
+  render(<Table name="Demo" rows={rows} columns={columns} getRowId={(r) => r.name} />)
+  expect(screen.getByRole('table', { name: 'Demo' })).toBeTruthy()
+})
+
+test('sorts by a column header, toggling direction, numerically by value', () => {
+  render(<Table name="Demo" rows={rows} columns={columns} getRowId={(r) => r.name} />)
+  expect(names()).toEqual(['b', 'a', 'c'])
+  fireEvent.click(screen.getByRole('button', { name: /price/i }))
+  expect(names()).toEqual(['a', 'c', 'b'])
+  expect(screen.getByRole('columnheader', { name: /price/i }).getAttribute('aria-sort')).toBe('ascending')
+  fireEvent.click(screen.getByRole('button', { name: /price/i }))
+  expect(names()).toEqual(['b', 'c', 'a'])
+  expect(screen.getByRole('columnheader', { name: /price/i }).getAttribute('aria-sort')).toBe('descending')
+})
+
+test('honours a default sort and unsortable columns', () => {
+  render(
+    <Table
+      name="Demo"
+      rows={rows}
+      getRowId={(r) => r.name}
+      defaultSort={{ id: 'price', desc: true }}
+      columns={columns.map((c) => (c.id === 'when' ? { ...c, sortable: false } : c))}
+    />,
+  )
+  expect(names()).toEqual(['b', 'c', 'a'])
+  expect(screen.queryByRole('button', { name: /when/i })).toBeNull()
+})
+
+test('pins footer rows below the sorted rows', () => {
+  render(
+    <Table name="Demo" rows={rows} columns={columns} getRowId={(r) => r.name} footerRows={[{ name: 'Total', price: '$9' }]} />,
+  )
+  fireEvent.click(screen.getByRole('button', { name: /name/i }))
+  expect(names()).toEqual(['a', 'b', 'c', 'Total'])
+})
+
+test('uses tokens only: sticky header, row density and stripes come from CSS variables', () => {
+  const css = readFileSync('src/kit/Table.css', 'utf8')
+  expect(css).toMatch(/position:\s*sticky/)
+  expect(css).toContain('var(--row-density)')
+  expect(css).not.toMatch(/#[0-9a-f]{3,6}\b|rgb\(|hsl\(/i)
+})
