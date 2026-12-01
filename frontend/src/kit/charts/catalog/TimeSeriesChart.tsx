@@ -117,6 +117,26 @@ export default function TimeSeriesChart({
     if (hit) setCursor(hit.time)
   }
 
+  // Touch drives the crosshair like a mouse; the chart keeps vertical scrolling (touch-action: pan-y).
+  function onTouch(e: React.PointerEvent<HTMLDivElement>) {
+    if (e.pointerType === 'touch') onMove(e)
+  }
+
+  function onKeyDown(e: React.KeyboardEvent) {
+    if (e.key === 'Escape') return setCursor(null)
+    if (times.length === 0) return
+    const at = snapped ? times.findIndex((p) => p.time === snapped.time) : -1
+    const next =
+      e.key === 'ArrowRight' ? Math.min(times.length - 1, at + 1)
+      : e.key === 'ArrowLeft' ? Math.max(0, at < 0 ? 0 : at - 1)
+      : e.key === 'Home' ? 0
+      : e.key === 'End' ? times.length - 1
+      : null
+    if (next === null) return
+    e.preventDefault()
+    setCursor(times[next].time)
+  }
+
   const rows =
     snapped === undefined
       ? []
@@ -126,8 +146,14 @@ export default function TimeSeriesChart({
         })
 
   return (
-    <div ref={ref} style={{ position: 'relative', width: '100%' }} onMouseMove={onMove} onMouseLeave={() => setCursor(null)}>
-      <svg role="img" aria-label={label} width={width} height={HEIGHT} viewBox={`0 0 ${width} ${HEIGHT}`} style={{ display: 'block' }}>
+    <div ref={ref} style={{ position: 'relative', width: '100%' }} onMouseMove={onMove} onPointerDown={onTouch} onPointerMove={onTouch} onMouseLeave={() => setCursor(null)}>
+      <svg
+        role="img"
+        aria-label={label}
+        tabIndex={0}
+        onKeyDown={onKeyDown}
+        onBlur={() => setCursor(null)} width={width} height={HEIGHT} viewBox={`0 0 ${width} ${HEIGHT}`} style={{ display: 'block', touchAction: 'pan-y' }}
+      >
         <YAxis scale={y} margin={MARGIN} width={width} format={format} />
         <XAxis scale={x} margin={MARGIN} height={HEIGHT} width={width} />
         {markers.map((m) => {

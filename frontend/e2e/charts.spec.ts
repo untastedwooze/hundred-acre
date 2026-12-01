@@ -1,0 +1,37 @@
+import { expect, test, type Page } from '@playwright/test'
+
+async function openGallery(page: Page) {
+  await page.route('**/api/spend/surfaces/**', (r) =>
+    r.fulfill({ json: { github_available: true, feature: { issue: 88, dollars: '12.5' } } }),
+  )
+  await page.route('**/api/spend/total', (r) => r.fulfill({ json: { dollars: '123.45', unpriced_messages: 0 } }))
+  await page.route('**/api/health', (r) => r.fulfill({ json: { status: 'ok' } }))
+  await page.goto('/gallery')
+}
+
+test('arrow keys move the focused point and update the tooltip', async ({ page }) => {
+  await openGallery(page)
+  const chart = page.getByRole('img', { name: 'Sample categorical lines' })
+  await chart.focus()
+  await page.keyboard.press('ArrowRight')
+  const tip = page.getByRole('tooltip')
+  await expect(tip).toBeVisible()
+  const first = await tip.textContent()
+  await page.keyboard.press('ArrowRight')
+  expect(await tip.textContent()).not.toBe(first)
+  await page.keyboard.press('Escape')
+  await expect(tip).toHaveCount(0)
+})
+
+test.describe('touch', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+
+  test('tapping drives the crosshair and tooltip', async ({ page }) => {
+    await openGallery(page)
+    const chart = page.getByRole('img', { name: 'Sample categorical lines' })
+    await chart.scrollIntoViewIfNeeded()
+    const box = (await chart.boundingBox())!
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+    await expect(page.getByRole('tooltip')).toBeVisible()
+  })
+})
