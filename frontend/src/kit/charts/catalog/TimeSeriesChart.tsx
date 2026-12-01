@@ -83,6 +83,7 @@ export default function TimeSeriesChart({
 }: TimeSeriesChartProps) {
   const { ref, width } = useContainerWidth()
   const svgRef = useRef<SVGSVGElement>(null)
+  const touching = useRef(false)
   const [innerCrosshair, setInnerCrosshair] = useState<number | null>(null)
   const controlled = crosshair !== undefined
   const cursor = controlled ? crosshair : innerCrosshair
@@ -171,6 +172,7 @@ export default function TimeSeriesChart({
   // to pan), but pans the chart once zoomed in (useZoomPan handles the pan and two-finger pinch), so the
   // two never fight. Vertical swipes always scroll the page (touch-action: pan-y).
   function onTouch(e: React.PointerEvent<HTMLDivElement>) {
+    touching.current = e.pointerType === 'touch'
     if (e.pointerType === 'touch' && zoom === null) onMove(e)
   }
 
@@ -215,7 +217,8 @@ export default function TimeSeriesChart({
       onPointerMove={onTouch}
       onMouseLeave={() => {
         handlers.onMouseLeave()
-        setCursor(null)
+        // Browsers fire mouseleave after a tap; touch has no hover, so keep the crosshair the tap placed.
+        if (!touching.current) setCursor(null)
       }}
     >
       <svg
