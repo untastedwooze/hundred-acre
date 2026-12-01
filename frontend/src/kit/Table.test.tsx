@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
-import { Table, type Column } from './Table'
+import { Table, pivot, type Column } from './Table'
 
 type Row = { name: string; price: string; share: number; when: string }
 const rows: Row[] = [
@@ -133,4 +133,17 @@ test('virtualized tables keep the sticky header and pinned columns', () => {
   render(<Table name="Demo" rows={many(5000)} columns={pinned} getRowId={(r) => r.name} />)
   expect(screen.getByRole('columnheader', { name: /name/i }).style.position).toBe('sticky')
   expect(within(bodyRows()[0]).getAllByRole('cell')[0].style.position).toBe('sticky')
+})
+
+test('pivot cells with no value sort last in both directions, never as zero', () => {
+  const data = [
+    { r: 'neg', c: 'x', v: -5 },
+    { r: 'pos', c: 'x', v: 5 },
+    { r: 'gap', c: 'y', v: 1 },
+  ]
+  const p = pivot(data, { row: (d) => d.r, rowHeader: 'Row', column: (d) => d.c, value: (d) => d.v, unit: 'count' })
+  render(<Table name="Pivot" rows={p.rows} columns={p.columns} getRowId={p.getRowId} defaultSort={{ id: 'col:x', desc: false }} />)
+  expect(names()).toEqual(['neg', 'pos', 'gap'])
+  fireEvent.click(within(screen.getByRole('columnheader', { name: /^x/ })).getByRole('button'))
+  expect(names()).toEqual(['pos', 'neg', 'gap'])
 })

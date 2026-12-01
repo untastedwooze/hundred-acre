@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatBps, formatCount, formatDate, formatMoney, formatPercent, formatTicker } from './formatters'
+import { formatBps, formatCount, formatDate, formatMoney, formatPercent, formatTicker, formatValue } from './formatters'
 
 const MINUS = '−'
 
@@ -64,5 +64,15 @@ describe('formatCount', () => {
   it('rounds fractions and handles huge values', () => {
     expect(formatCount(2.6)).toBe('3')
     expect(formatCount(1e15)).toBe('1,000,000,000,000,000')
+  })
+})
+
+describe('formatValue', () => {
+  it('formats each unit with its formatter', () => {
+    expect(formatValue('money', '1234.5')).toBe('$1,234.50')
+    expect(formatValue('percent', 0.1234)).toBe('12.34%')
+    expect(formatValue('number', -0.25)).toBe('−0.25')
+    expect(formatValue('ticker', ' aapl ')).toBe('AAPL')
+    expect(formatValue('text', 'x')).toBe('x')
   })
 })

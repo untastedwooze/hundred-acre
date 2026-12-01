@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, test } from 'vitest'
 import { DivergingChart } from '@/kit/charts'
 
@@ -51,4 +51,50 @@ test('is an image with an accessible name', () => {
 test('empty data still renders the zero line', () => {
   const { container } = render(<DivergingChart label="Empty" unit="number" data={[]} />)
   expect(container.querySelector('[data-zero-line]')).not.toBeNull()
+})
+
+const chart = () => screen.getByRole('img', { name: 'Test' })
+
+test('keyboard focus and arrow keys move a tooltip with the formatted value', () => {
+  render(<DivergingChart label="Test" unit="number" data={data} />)
+  expect(screen.queryByRole('tooltip')).toBeNull()
+  fireEvent.keyDown(chart(), { key: 'ArrowDown' })
+  expect(screen.getByRole('tooltip').textContent).toContain('SMB')
+  expect(screen.getByRole('tooltip').textContent).toContain('+0.40')
+  fireEvent.keyDown(chart(), { key: 'ArrowDown' })
+  expect(screen.getByRole('tooltip').textContent).toContain('−0.25')
+  fireEvent.keyDown(chart(), { key: 'End' })
+  expect(screen.getByRole('tooltip').textContent).toContain('RMW')
+  fireEvent.keyDown(chart(), { key: 'ArrowUp' })
+  expect(screen.getByRole('tooltip').textContent).toContain('HML')
+  fireEvent.keyDown(chart(), { key: 'Escape' })
+  expect(screen.queryByRole('tooltip')).toBeNull()
+})
+
+test('the chart is keyboard focusable', () => {
+  render(<DivergingChart label="Test" unit="number" data={data} />)
+  expect(chart().getAttribute('tabindex')).toBe('0')
+})
+
+test('hovering a row shows its tooltip and leaving clears it', () => {
+  const { container } = render(<DivergingChart label="Test" unit="percent" data={data} />)
+  const root = container.firstElementChild!
+  // jsdom has no layout: rows are 28px tall after 8px padding, so y=45 is the second row.
+  fireEvent.mouseMove(root, { clientY: 45 })
+  expect(screen.getByRole('tooltip').textContent).toContain('−25.00%')
+  fireEvent.mouseLeave(root)
+  expect(screen.queryByRole('tooltip')).toBeNull()
+})
+
+test('touching a row shows its tooltip', () => {
+  const { container } = render(<DivergingChart label="Test" unit="number" data={data} />)
+  fireEvent.pointerDown(container.firstElementChild!, { pointerType: 'touch', clientY: 17 })
+  expect(screen.getByRole('tooltip').textContent).toContain('SMB')
+})
+
+test('offers CSV and PNG export', () => {
+  render(<DivergingChart label="Test" unit="number" data={data} />)
+  const group = screen.getByRole('group', { name: 'Export Test' })
+  expect(group.textContent).toContain('CSV')
+  expect(group.textContent).toContain('PNG')
 })

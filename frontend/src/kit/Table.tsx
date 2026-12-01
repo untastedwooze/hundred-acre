@@ -9,12 +9,22 @@ import {
   type SortingState,
 } from '@tanstack/react-table'
 import { observeElementRect, useVirtualizer } from '@tanstack/react-virtual'
-import { formatBps, formatCount, formatDate, formatMoney, formatPercent, formatTicker } from './formatters'
+import { formatValue as format, isNumericUnit, type Unit } from './formatters'
 import './Table.css'
 
-/** The unit type of a column's values. It decides formatting, alignment and sort order. */
-export type Unit = 'text' | 'money' | 'percent' | 'bps' | 'count' | 'date' | 'ticker'
-
+/**
+ * A column definition. It is plain data except for these closures:
+ *  - `get` (required): row -> raw value. Always a closure.
+ *  - `cell` (optional): row -> ReactNode, for links and other custom content.
+ *  - `aggregate` when it is a function (the built-in names 'sum' | 'mean' | 'min' | 'max' | 'count' are data).
+ * Everything else (`id`, `header`, `unit`, `sortable`, `pinned`, `width`) is serialisable as is.
+ *
+ * A future Explorer that stores column definitions as JSON would need a registry of named getters per row
+ * type, e.g. `{ 'holding.value': (r: Holding) => r.value }`, with a column referring to its getter by name
+ * (`get: 'holding.value'`) and resolved at load time. `cell` would need a registry of named renderers the
+ * same way, or be dropped in favour of the unit's default formatting, and custom aggregates a registry of
+ * named functions (e.g. 'weightedYield'). `pivot()` already returns plain data plus its generated getters.
+ */
 export type Column<R> = {
   id: string
   header: string
@@ -36,34 +46,14 @@ export type Column<R> = {
 export type BuiltinAggregate = 'sum' | 'mean' | 'min' | 'max' | 'count'
 export type Aggregate<R> = BuiltinAggregate | ((rows: R[]) => number | string)
 
-const numeric: Unit[] = ['money', 'percent', 'bps', 'count']
-
-function format(unit: Unit, value: string | number): string {
-  switch (unit) {
-    case 'money':
-      return formatMoney(value)
-    case 'percent':
-      return formatPercent(Number(value))
-    case 'bps':
-      return formatBps(Number(value))
-    case 'count':
-      return formatCount(Number(value))
-    case 'date':
-      return formatDate(String(value))
-    case 'ticker':
-      return formatTicker(String(value))
-    case 'text':
-      return String(value)
-  }
-}
-
-/** Numeric units sort by number; everything else (ISO dates included) by string. */
-function sortValue(unit: Unit, value: string | number): string | number {
-  return numeric.includes(unit) ? Number(value) : String(value)
+/** Numeric units sort by number (an empty cell is undefined, which sorts last); everything else (ISO dates included) by string. */
+function sortValue(unit: Unit, value: string | number): string | number | undefined {
+  if (!isNumericUnit(unit)) return String(value)
+  return value === '' ? undefined : Number(value)
 }
 
 const align = (unit: Unit): CSSProperties => ({
-  textAlign: numeric.includes(unit) ? 'right' : 'left',
+  textAlign: isNumericUnit(unit) ? 'right' : 'left',
 })
 
 /** Sticky-left styles for pinned columns, offset by the widths of the pinned columns before them. */
@@ -162,7 +152,7 @@ const ROW_ESTIMATE_PX = 37
 /** Viewport height assumed when the scroll element reports none (no layout, e.g. jsdom). */
 const FALLBACK_VIEWPORT_PX = 512
 
-const numericClass = (unit: Unit) => (numeric.includes(unit) ? 'kit-table-numeric' : undefined)
+const numericClass = (unit: Unit) => (isNumericUnit(unit) ? 'kit-table-numeric' : undefined)
 
 export type TableProps<R> = {
   /** Accessible name; makes this a named table. */
@@ -186,6 +176,7 @@ export function Table<R>({ name, rows, columns, getRowId, defaultSort, footerRow
     header: c.header,
     accessorFn: (r) => sortValue(c.unit, c.get(r)),
     enableSorting: c.sortable !== false,
+    sortUndefined: 'last',
     cell: (ctx) => c.cell?.(ctx.row.original) ?? format(c.unit, c.get(ctx.row.original)),
   }))
   const table = useReactTable({
