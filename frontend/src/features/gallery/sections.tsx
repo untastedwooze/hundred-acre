@@ -1,6 +1,34 @@
 import type { ReactNode } from 'react'
 import { DivergingChart, TimeSeriesChart } from '@/kit/charts'
+import { Table, type Column } from '@/kit/Table'
 import { DAY, START, wave } from './samples'
+
+type SampleRow = {
+  id: string
+  name: string
+  money: string
+  percent: number
+  bps: number
+  count: number
+  date: string
+  ticker: string
+}
+
+const sampleRows: SampleRow[] = [
+  { id: '1', name: 'Alpha Holdings', money: '12345.67', percent: 0.1234, bps: 25, count: 1200, date: '2026-01-15', ticker: 'AAPL' },
+  { id: '2', name: 'Beta Partners', money: '-980.5', percent: -0.0456, bps: -12.5, count: 45, date: '2026-02-03', ticker: 'MSFT' },
+  { id: '3', name: 'Gamma Fund', money: '250000', percent: 0.0089, bps: 0, count: 98765, date: '2026-03-21', ticker: 'BRK.B' },
+]
+
+const sampleColumns: Column<SampleRow>[] = [
+  { id: 'name', header: 'Text', unit: 'text', get: (r) => r.name, pinned: true, width: '9rem' },
+  { id: 'money', header: 'Money', unit: 'money', get: (r) => r.money },
+  { id: 'percent', header: 'Percent', unit: 'percent', get: (r) => r.percent },
+  { id: 'bps', header: 'Bps', unit: 'bps', get: (r) => r.bps },
+  { id: 'count', header: 'Count', unit: 'count', get: (r) => r.count },
+  { id: 'date', header: 'Date', unit: 'date', get: (r) => r.date },
+  { id: 'ticker', header: 'Ticker', unit: 'ticker', get: (r) => r.ticker },
+]
 
 export type GallerySection = { id: string; title: string; render: () => ReactNode }
 
@@ -79,6 +107,19 @@ export const sections: GallerySection[] = [
           ]}
         />
       </>
+    ),
+  },
+  {
+    id: 'table',
+    title: 'Table',
+    render: () => (
+      <Table
+        name="Sample table"
+        rows={sampleRows}
+        columns={sampleColumns}
+        getRowId={(r) => r.id}
+        defaultSort={{ id: 'money', desc: true }}
+      />
     ),
   },
 ]
