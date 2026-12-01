@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { ChartGroup, DivergingChart, TimeSeriesChart } from '@/kit/charts'
-import { Table, type Column } from '@/kit/Table'
+import { Table, pivot, weightedMean, type Column } from '@/kit/Table'
 import { DAY, START, denseWave, wave } from './samples'
 
 type SampleRow = {
@@ -42,6 +42,37 @@ const largeRows: SampleRow[] = Array.from({ length: 5000 }, (_, i) => ({
   date: `2026-${String((i % 12) + 1).padStart(2, '0')}-${String((i % 28) + 1).padStart(2, '0')}`,
   ticker: TICKERS[i % TICKERS.length],
 }))
+
+const FACTORS = ['Mkt-RF', 'SMB', 'HML', 'RMW', 'CMA', 'UMD']
+const MONTHS = ['2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06']
+/** Deterministic factor returns, one record per factor and month. */
+const factorMonths = FACTORS.flatMap((f, fi) =>
+  MONTHS.map((m, mi) => ({ factor: f, month: m, ret: (((fi * 7 + mi * 5) % 13) - 6) / 400 })),
+)
+const factorPivot = pivot(factorMonths, {
+  row: (d) => d.factor,
+  rowHeader: 'Factor',
+  column: (d) => d.month,
+  value: (d) => d.ret,
+  unit: 'percent',
+})
+
+type Holding = { id: string; sector: string; name: string; value: number; weight: number; yld: number }
+const SECTORS = ['Technology', 'Energy', 'Utilities']
+const holdings: Holding[] = Array.from({ length: 9 }, (_, i) => ({
+  id: String(i),
+  sector: SECTORS[i % 3],
+  name: `Holding ${i + 1}`,
+  value: 1000 * (i + 1) + 250,
+  weight: i + 1,
+  yld: (i % 4) / 100 + 0.01,
+}))
+const holdingColumns: Column<Holding>[] = [
+  { id: 'sector', header: 'Sector', unit: 'text', get: (r) => r.sector, pinned: true, width: '10rem' },
+  { id: 'name', header: 'Name', unit: 'text', get: (r) => r.name },
+  { id: 'value', header: 'Value', unit: 'money', get: (r) => r.value, aggregate: 'sum' },
+  { id: 'yld', header: 'Weighted yield', unit: 'percent', get: (r) => r.yld, aggregate: weightedMean((r: Holding) => r.yld, (r: Holding) => r.weight) },
+]
 
 export type GallerySection = { id: string; title: string; render: () => ReactNode }
 
@@ -170,6 +201,10 @@ export const sections: GallerySection[] = [
         />
         <h3>Thousands of rows (virtualized)</h3>
         <Table name="Sample large table" rows={largeRows} columns={sampleColumns} getRowId={(r) => r.id} />
+        <h3>Grouped with subtotals</h3>
+        <Table name="Sample grouped table" rows={holdings} columns={holdingColumns} getRowId={(r) => r.id} groupBy="sector" />
+        <h3>Factors × months pivot</h3>
+        <Table name="Sample factor pivot" rows={factorPivot.rows} columns={factorPivot.columns} getRowId={factorPivot.getRowId} />
       </>
     ),
   },
