@@ -97,3 +97,40 @@ test('uses tokens only: sticky header, row density and stripes come from CSS var
   expect(css).toContain('var(--row-density)')
   expect(css).not.toMatch(/#[0-9a-f]{3,6}\b|rgb\(|hsl\(/i)
 })
+
+const many = (n: number): Row[] =>
+  Array.from({ length: n }, (_, i) => ({
+    name: `r${String(i).padStart(5, '0')}`,
+    price: String(i),
+    share: 0.1,
+    when: '2024-01-01',
+  }))
+const bodyRows = () => screen.getAllByRole('row').slice(1)
+
+test('renders every row at or below the virtualization threshold', () => {
+  render(<Table name="Demo" rows={many(50)} columns={columns} getRowId={(r) => r.name} virtualizeAbove={50} />)
+  expect(bodyRows()).toHaveLength(50)
+})
+
+test('above the threshold only the visible rows are rendered', () => {
+  render(<Table name="Demo" rows={many(5000)} columns={columns} getRowId={(r) => r.name} />)
+  const n = bodyRows().length
+  expect(n).toBeGreaterThan(0)
+  expect(n).toBeLessThan(100)
+  expect(screen.getByRole('table', { name: 'Demo' }).getAttribute('aria-rowcount')).toBe('5001')
+})
+
+test('sorting a virtualized table orders the whole data set', () => {
+  render(<Table name="Demo" rows={many(5000)} columns={columns} getRowId={(r) => r.name} />)
+  expect(names()[0]).toBe('r00000')
+  fireEvent.click(screen.getByRole('button', { name: /price/i }))
+  fireEvent.click(screen.getByRole('button', { name: /price/i }))
+  expect(names()[0]).toBe('r04999')
+})
+
+test('virtualized tables keep the sticky header and pinned columns', () => {
+  const pinned = [{ ...columns[0], pinned: true, width: '6rem' }, columns[1]]
+  render(<Table name="Demo" rows={many(5000)} columns={pinned} getRowId={(r) => r.name} />)
+  expect(screen.getByRole('columnheader', { name: /name/i }).style.position).toBe('sticky')
+  expect(within(bodyRows()[0]).getAllByRole('cell')[0].style.position).toBe('sticky')
+})

@@ -32,7 +32,7 @@
 .kit-table thead button:focus-visible {
   outline: 2px solid var(--tone-accent);
 }
-.kit-table tbody tr:nth-child(even) {
+.kit-table tbody tr.kit-table-even {
   background: var(--surface-raised);
 }
 .kit-table tfoot td {
@@ -47,7 +47,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.kit-table tbody tr:nth-child(even) td.kit-table-pinned {
+.kit-table tbody tr.kit-table-even td.kit-table-pinned {
   background: var(--surface-raised);
 }
 .kit-table thead th.kit-table-pinned {
