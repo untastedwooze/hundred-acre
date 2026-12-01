@@ -22,7 +22,7 @@ for (const theme of themes) {
 
       await page.goto('/gallery')
       await expect(page.getByRole('link', { name: /Built for \$12\.50/ })).toBeVisible()
-      await expect(page.getByRole('img', { name: /Sample/ })).toHaveCount(3)
+      await expect(page.getByRole('img', { name: /Sample/ })).toHaveCount(5)
       await expect(page).toHaveScreenshot(`${theme.id}-${w.name}.png`, { fullPage: true })
     })
   }

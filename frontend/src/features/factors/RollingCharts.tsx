@@ -1,4 +1,4 @@
-import { TimeSeriesChart } from "@/kit/charts";
+import { DivergingChart, TimeSeriesChart } from "@/kit/charts";
 import type { Unit } from "@/kit/charts";
 
 export type RollingPoint = { date: string; value: number };
@@ -53,6 +53,24 @@ export const AlphaChart = ({ points }: { points: RollingPoint[] }) => (
     unit="percent"
     points={points}
   />
+);
+
+/** The Factor coefficients of the most recent rolling window, signed either side of zero. */
+export const LatestExposuresChart = ({
+  exposures,
+  windowEnd,
+}: {
+  exposures: { factor: string; value: number }[];
+  windowEnd: string;
+}) => (
+  <figure style={{ margin: 0 }}>
+    <DivergingChart
+      label="Latest Factor Exposures"
+      unit="number"
+      data={exposures.map((e) => ({ id: e.factor, label: e.factor, value: e.value }))}
+    />
+    <figcaption>Latest Factor Exposures (window ending {windowEnd})</figcaption>
+  </figure>
 );
 
 /** Rolling R² over time. */

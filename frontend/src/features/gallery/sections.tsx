@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { TimeSeriesChart } from '@/kit/charts'
+import { DivergingChart, TimeSeriesChart } from '@/kit/charts'
 import { DAY, START, wave } from './samples'
 
 export type GallerySection = { id: string; title: string; render: () => ReactNode }
@@ -45,6 +45,38 @@ export const sections: GallerySection[] = [
           label="Sample step curve"
           unit="count"
           series={[wave('s', 'Holdings', 10, 4, 0, 20, { curve: 'step', tone: 'accent' })]}
+        />
+      </>
+    ),
+  },
+  {
+    id: 'diverging',
+    title: 'DivergingChart',
+    render: () => (
+      <>
+        <h3>Signed exposures</h3>
+        <DivergingChart
+          label="Sample diverging exposures"
+          unit="number"
+          data={[
+            { id: 'mkt', label: 'Mkt-RF', value: 1.12 },
+            { id: 'smb', label: 'SMB', value: 0.34 },
+            { id: 'hml', label: 'HML', value: -0.58 },
+            { id: 'rmw', label: 'RMW', value: 0.07 },
+            { id: 'cma', label: 'CMA', value: -0.21 },
+            { id: 'umd', label: 'UMD', value: 0 },
+          ]}
+        />
+        <h3>Percent with custom tones</h3>
+        <DivergingChart
+          label="Sample diverging percents"
+          unit="percent"
+          tone={{ positive: 'accent', negative: 'warning' }}
+          data={[
+            { id: 'a', label: 'Technology', value: 0.042 },
+            { id: 'b', label: 'Energy', value: -0.031 },
+            { id: 'c', label: 'Utilities', value: -0.008 },
+          ]}
         />
       </>
     ),

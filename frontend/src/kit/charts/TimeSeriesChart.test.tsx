@@ -49,6 +49,31 @@ test('time range limits the plotted points', () => {
   expect(screen.getByRole('tooltip').textContent).toContain('Beta: 3')
 })
 
+const xLabels = (c: HTMLElement) => [...c.querySelectorAll('[data-axis="x"] text')]
+
+test('x-axis uses one date format for every tick', () => {
+  const start = Date.UTC(2025, 0, 1)
+  const pts = Array.from({ length: 20 }, (_, i) => ({ time: start + i * DAY, value: i }))
+  const { container } = render(<TimeSeriesChart label="Test" unit="count" series={[{ id: 's', label: 'S', points: pts }]} />)
+  const shapes = xLabels(container).map((t) => t.textContent!.replace(/\d/g, '9'))
+  expect(new Set(shapes).size).toBe(1)
+})
+
+test('x-axis labels at the right edge are anchored inward so they are not clipped', () => {
+  const { container } = render(<TimeSeriesChart label="Test" unit="count" series={series} />)
+  const last = xLabels(container).at(-1)!
+  const right = Number(last.getAttribute('x'))
+  expect(last.getAttribute('text-anchor') === 'end' || right + 20 <= 640).toBe(true)
+})
+
+test('y-axis margin grows to fit wide labels', () => {
+  const big = [{ id: 'p', label: 'P', points: [{ time: 0, value: 10 }, { time: DAY, value: 12345.67 }] }]
+  const { container } = render(<TimeSeriesChart label="Test" unit="money" series={big} />)
+  const left = Number(container.querySelector('[data-axis="y"] line')!.getAttribute('x1'))
+  const longest = Math.max(...[...container.querySelectorAll('[data-axis="y"] text')].map((t) => t.textContent!.length))
+  expect(left).toBeGreaterThanOrEqual(longest * 7 + 8)
+})
+
 test('log scale drops non-positive values', () => {
   const { container } = render(
     <TimeSeriesChart label="Test" unit="count" scale="log" series={[{ id: 'z', label: 'Z', points: [{ time: 0, value: 0 }, { time: 1, value: 5 }, { time: 2, value: 50 }] }]} />,

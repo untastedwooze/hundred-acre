@@ -1,0 +1,6 @@
+import type { ScaleLinear, ScaleLogarithmic } from 'd3-scale'
+
+/** Left margin wide enough for the widest tick label. */
+export function yAxisMargin(scale: ScaleLinear<number, number> | ScaleLogarithmic<number, number>, format: (v: number) => string, min: number): number {
+  return Math.max(min, ...scale.ticks(4).map((v) => format(v).length * 7 + 16))
+}
