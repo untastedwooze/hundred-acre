@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
-import { ChartGroup, DivergingChart, TimeSeriesChart } from '@/kit/charts'
+import { ChartGroup, DivergingChart, PriceChart, TimeSeriesChart } from '@/kit/charts'
 import { Table, pivot, weightedMean, type Column } from '@/kit/Table'
-import { DAY, START, denseWave, wave } from './samples'
+import { DAY, START, denseWave, priceBars, wave } from './samples'
 
 type SampleRow = {
   id: string
@@ -125,6 +125,20 @@ export const sections: GallerySection[] = [
           zeroBaseline={false}
           series={[denseWave('p', 'Price', 100, 30000, { tone: 'accent', mark: 'area' }), denseWave('q', 'Benchmark', 90, 30000)]}
         />
+      </>
+    ),
+  },
+  {
+    id: 'price',
+    title: 'PriceChart',
+    render: () => (
+      <>
+        <h3>Close line, volume and range presets (default 1Y, a gap day)</h3>
+        <PriceChart label="Sample price chart" bars={priceBars(900, 100, ['2025-07-04'])} gaps={['2025-07-04']} />
+        <h3>Dense history (canvas marks)</h3>
+        <PriceChart label="Sample price dense canvas" bars={priceBars(10000, 50)} defaultRange="Max" />
+        <h3>No Bars</h3>
+        <PriceChart label="Sample price empty" bars={[]} />
       </>
     ),
   },

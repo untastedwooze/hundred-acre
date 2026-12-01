@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { divergingToCsv, seriesToCsv } from './exportData'
+import { barsToCsv, divergingToCsv, seriesToCsv } from './exportData'
 
 const DAY = 86_400_000
 const series = [
@@ -33,4 +33,9 @@ test('diverging CSV has a Label and Value column, values formatted by unit and q
   expect(divergingToCsv([{ id: 'a', label: 'Mkt, RF', value: 1.5 }, { id: 'b', label: 'HML', value: -0.25 }], 'number')).toBe(
     ['Label,Value', '"Mkt, RF",1.50', 'HML,−0.25', ''].join('\r\n'),
   )
+})
+
+test('bars CSV has a Date column and every Bar field, formatted by unit', () => {
+  const csv = barsToCsv([{ date: '2025-01-02', open: 1, high: 3, low: 0.5, close: 2, volume: 1234, vwap: 1.5 }], 'money')
+  expect(csv).toBe('Date,Open,High,Low,Close,Volume,VWAP\r\n2025-01-02,$1.00,$3.00,$0.50,$2.00,"1,234",$1.50\r\n')
 })

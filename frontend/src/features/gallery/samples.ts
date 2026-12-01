@@ -1,4 +1,4 @@
-import type { TimeSeries } from '@/kit/charts'
+import type { Bar, TimeSeries } from '@/kit/charts'
 
 export const DAY = 86_400_000
 /** Fixed epoch (2025-01-01 UTC) so snapshots never depend on the clock. */
@@ -37,4 +37,28 @@ export function wave(
     })),
     ...extra,
   }
+}
+
+/**
+ * Deterministic Daily Bars: `n` weekdays starting 2025-01-01, in date order.
+ * `skip` dates are left out, as for market holidays.
+ */
+export function priceBars(n: number, base: number, skip: string[] = []): Bar[] {
+  const out: Bar[] = []
+  for (let t = START, i = 0; out.length < n; t += DAY, i++) {
+    const d = new Date(t)
+    const date = d.toISOString().slice(0, 10)
+    if (d.getUTCDay() === 0 || d.getUTCDay() === 6 || skip.includes(date)) continue
+    const close = base + 25 * Math.sin(i / 90) + 8 * Math.sin(i / 11) + i * 0.02
+    out.push({
+      date,
+      open: close - 1.2 * Math.sin(i),
+      high: close + 2 + Math.abs(Math.sin(i / 3)) * 2,
+      low: close - 2 - Math.abs(Math.cos(i / 3)) * 2,
+      close,
+      volume: Math.round(2_000_000 + 900_000 * Math.sin(i / 5) + 600_000 * Math.sin(i / 23)),
+      vwap: close + 0.3 * Math.cos(i),
+    })
+  }
+  return out
 }

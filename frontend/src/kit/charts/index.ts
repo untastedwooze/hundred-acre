@@ -5,3 +5,5 @@ export type { DivergingChartProps, DivergingDatum } from './catalog/DivergingCha
 export { nearestPoint } from './primitives/nearest'
 export { ChartGroup } from './primitives/ChartGroup'
 export type { Unit, NumericUnit } from '@/kit/formatters'
+export { default as PriceChart } from './catalog/PriceChart'
+export type { PriceChartProps, Bar, RangePreset } from './catalog/PriceChart'
