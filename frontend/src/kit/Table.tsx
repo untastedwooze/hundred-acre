@@ -23,19 +23,30 @@ export type Column<R> = {
   cell?: (row: R) => ReactNode
   /** Default true. */
   sortable?: boolean
+  /** Stays in view while the other columns scroll sideways. Pinned columns must lead and give a `width`. */
+  pinned?: boolean
+  /** CSS width (e.g. '7rem'). Required on pinned columns: it fixes the offset of the next pinned column. */
+  width?: string
 }
 
 const numeric: Unit[] = ['money', 'percent', 'bps', 'count']
 
 function format(unit: Unit, value: string | number): string {
   switch (unit) {
-    case 'money': return formatMoney(value)
-    case 'percent': return formatPercent(Number(value))
-    case 'bps': return formatBps(Number(value))
-    case 'count': return formatCount(Number(value))
-    case 'date': return formatDate(String(value))
-    case 'ticker': return formatTicker(String(value))
-    case 'text': return String(value)
+    case 'money':
+      return formatMoney(value)
+    case 'percent':
+      return formatPercent(Number(value))
+    case 'bps':
+      return formatBps(Number(value))
+    case 'count':
+      return formatCount(Number(value))
+    case 'date':
+      return formatDate(String(value))
+    case 'ticker':
+      return formatTicker(String(value))
+    case 'text':
+      return String(value)
   }
 }
 
@@ -44,7 +55,28 @@ function sortValue(unit: Unit, value: string | number): string | number {
   return numeric.includes(unit) ? Number(value) : String(value)
 }
 
-const align = (unit: Unit): CSSProperties => ({ textAlign: numeric.includes(unit) ? 'right' : 'left' })
+const align = (unit: Unit): CSSProperties => ({
+  textAlign: numeric.includes(unit) ? 'right' : 'left',
+})
+
+/** Sticky-left styles for pinned columns, offset by the widths of the pinned columns before them. */
+function pinStyles<R>(columns: Column<R>[]): Map<string, CSSProperties> {
+  const out = new Map<string, CSSProperties>()
+  const widths: string[] = []
+  for (const c of columns) {
+    if (!c.pinned) continue
+    const left = widths.length === 0 ? '0px' : widths.length === 1 ? widths[0] : `calc(${widths.join(' + ')})`
+    out.set(c.id, {
+      position: 'sticky',
+      left,
+      width: c.width,
+      minWidth: c.width,
+      maxWidth: c.width,
+    })
+    widths.push(c.width ?? '0px')
+  }
+  return out
+}
 const numericClass = (unit: Unit) => (numeric.includes(unit) ? 'kit-table-numeric' : undefined)
 
 export type TableProps<R> = {
@@ -79,9 +111,16 @@ export function Table<R>({ name, rows, columns, getRowId, defaultSort, footerRow
     getSortedRowModel: getSortedRowModel(),
   })
   const unitOf = new Map(columns.map((c) => [c.id, c.unit]))
+  const pins = pinStyles(columns)
+  const styleOf = (id: string, unit: Unit): CSSProperties => ({
+    ...align(unit),
+    ...pins.get(id),
+  })
+  const classOf = (id: string, unit: Unit) =>
+    [numericClass(unit), pins.has(id) ? 'kit-table-pinned' : undefined].filter(Boolean).join(' ') || undefined
 
   return (
-    <div className="kit-table-scroll">
+    <div role="group" aria-label={name} tabIndex={0} className="kit-table-scroll">
       <table className="kit-table" aria-label={name}>
         <thead>
           {table.getHeaderGroups().map((hg) => (
@@ -93,8 +132,8 @@ export function Table<R>({ name, rows, columns, getRowId, defaultSort, footerRow
                   <th
                     key={h.id}
                     scope="col"
-                    className={numericClass(unit)}
-                    style={align(unit)}
+                    className={classOf(h.column.id, unit)}
+                    style={styleOf(h.column.id, unit)}
                     aria-sort={dir ? (dir === 'desc' ? 'descending' : 'ascending') : undefined}
                   >
                     {h.column.getCanSort() ? (
@@ -117,7 +156,7 @@ export function Table<R>({ name, rows, columns, getRowId, defaultSort, footerRow
               {row.getVisibleCells().map((cell) => {
                 const unit = unitOf.get(cell.column.id)!
                 return (
-                  <td key={cell.id} className={numericClass(unit)} style={align(unit)}>
+                  <td key={cell.id} className={classOf(cell.column.id, unit)} style={styleOf(cell.column.id, unit)}>
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
                   </td>
                 )
@@ -130,7 +169,7 @@ export function Table<R>({ name, rows, columns, getRowId, defaultSort, footerRow
             {footerRows.map((fr, i) => (
               <tr key={i}>
                 {columns.map((c) => (
-                  <td key={c.id} className={numericClass(c.unit)} style={align(c.unit)}>
+                  <td key={c.id} className={classOf(c.id, c.unit)} style={styleOf(c.id, c.unit)}>
                     {fr[c.id]}
                   </td>
                 ))}

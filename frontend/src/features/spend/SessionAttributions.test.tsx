@@ -87,3 +87,13 @@ test("shows an error when re-attribution fails", async () => {
   fireEvent.change(await screen.findByLabelText(/re-attribute aaa/i), { target: { value: "overhead" } });
   expect(await screen.findByRole("alert")).toBeTruthy();
 });
+
+test("the Sessions table is a named table with Session and Spend pinned", async () => {
+  stub([session("aaa")]);
+  render(<SessionAttributions />, { wrapper: AppProviders });
+  await screen.findByText("aaa");
+  expect(screen.getByRole("table", { name: "Sessions" })).toBeTruthy();
+  expect(screen.getByRole("columnheader", { name: /session/i }).style.position).toBe("sticky");
+  expect(screen.getByRole("columnheader", { name: /spend/i }).style.position).toBe("sticky");
+  expect(screen.getByRole("columnheader", { name: /source/i }).style.position).toBe("");
+});
