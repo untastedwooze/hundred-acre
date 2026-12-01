@@ -33,13 +33,35 @@ def refreshed(market_engine, lake, world):
     refresh_factor_exposures(market_engine, lake, window_days=WINDOW_DAYS)
 
 
+def world_ids(client):
+    ids = {t: client.get(f"/api/market/tickers/{t}").json()["security_id"] for t in ("AAA",)}
+    return None, ids
+
+
 def test_resolves_a_ticker_to_its_security_as_of_a_date(client, world):
-    body = client.get("/api/market/securities/AAA", params={"on": "2026-10-01"}).json()
+    body = client.get("/api/market/tickers/AAA", params={"on": "2026-10-01"}).json()
     assert body["ticker"] == "AAA" and isinstance(body["security_id"], int)
 
 
+def test_the_old_ticker_resolution_route_is_gone(client, world):
+    assert client.get("/api/market/securities/AAA").status_code == 422  # now the Security resource: id must be an integer
+
+
+def test_security_detail_has_identity_and_flags(client, world):
+    _, ids = world_ids(client)
+    body = client.get(f"/api/market/securities/{ids['AAA']}").json()
+    assert body == {
+        "security_id": ids["AAA"], "ticker": "AAA", "name": "AAA", "type": "common_stock",
+        "issuer": None, "active": True, "provisional": False,
+    }
+
+
+def test_unknown_security_id_is_a_404(client, world):
+    assert client.get("/api/market/securities/987654").status_code == 404
+
+
 def test_unknown_ticker_is_a_clear_404(client, world):
-    r = client.get("/api/market/securities/NOPE")
+    r = client.get("/api/market/tickers/NOPE")
     assert r.status_code == 404 and "NOPE" in r.json()["detail"]
 
 

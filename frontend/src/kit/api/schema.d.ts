@@ -62,7 +62,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/market/securities/{ticker}": {
+    "/api/market/securities/{security_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Security Detail
+         * @description Who a Security is: current Ticker, name, type, Issuer, and whether it is active or Provisional.
+         */
+        get: operations["security_detail_api_market_securities__security_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/market/tickers/{ticker}": {
         parameters: {
             query?: never;
             header?: never;
@@ -73,7 +93,7 @@ export interface paths {
          * Resolve Ticker
          * @description The Security a Ticker referred to on a date (default today).
          */
-        get: operations["resolve_ticker_api_market_securities__ticker__get"];
+        get: operations["resolve_ticker_api_market_tickers__ticker__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -385,6 +405,23 @@ export interface components {
             /** Ticker */
             ticker: string;
         };
+        /** SecurityDetail */
+        SecurityDetail: {
+            /** Active */
+            active: boolean;
+            /** Issuer */
+            issuer: string | null;
+            /** Name */
+            name: string | null;
+            /** Provisional */
+            provisional: boolean;
+            /** Security Id */
+            security_id: number;
+            /** Ticker */
+            ticker: string | null;
+            /** Type */
+            type: string | null;
+        };
         /** SeriesPoint */
         SeriesPoint: {
             /** Dollars */
@@ -602,7 +639,38 @@ export interface operations {
             };
         };
     };
-    resolve_ticker_api_market_securities__ticker__get: {
+    security_detail_api_market_securities__security_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                security_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resolve_ticker_api_market_tickers__ticker__get: {
         parameters: {
             query?: {
                 on?: string | null;

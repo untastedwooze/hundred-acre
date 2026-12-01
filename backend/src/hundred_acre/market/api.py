@@ -6,7 +6,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Engine, create_engine, text
 
 from hundred_acre.market.db import market_database_url
 from hundred_acre.market.factors import FACTOR_LABELS, FRENCH_ATTRIBUTION, MODELS, latest_vintage, lookup_factor_exposures
@@ -65,6 +65,16 @@ class ResolvedTicker(BaseModel):
     on: str
 
 
+class SecurityDetail(BaseModel):
+    security_id: int
+    ticker: str | None  # the current Ticker (the latest it traded under); null if it has none
+    name: str | None
+    type: str | None
+    issuer: str | None
+    active: bool  # still trading under its current Ticker
+    provisional: bool  # not yet matched to a Reference Record
+
+
 @lru_cache
 def get_market_engine() -> Engine:
     return create_engine(market_database_url())
@@ -82,7 +92,7 @@ def _vintage(lake: Lake) -> dict | None:
     return {"vintage": v.vintage, "imported_at": v.imported_at.isoformat(), "through_date": str(v.last_date)}
 
 
-@router.get("/securities/{ticker}", response_model=ResolvedTicker)
+@router.get("/tickers/{ticker}", response_model=ResolvedTicker)
 def resolve_ticker(ticker: str, on: date | None = None, engine: Engine = Depends(get_market_engine)) -> dict:
     """The Security a Ticker referred to on a date (default today)."""
     on = on or date.today()
@@ -90,6 +100,27 @@ def resolve_ticker(ticker: str, on: date | None = None, engine: Engine = Depends
     if security_id is None:
         raise HTTPException(404, f"unknown Ticker {ticker!r} on {on}")
     return {"ticker": ticker, "security_id": security_id, "on": str(on)}
+
+
+@router.get("/securities/{security_id}", response_model=SecurityDetail)
+def security_detail(security_id: int, engine: Engine = Depends(get_market_engine)) -> dict:
+    """Who a Security is: current Ticker, name, type, Issuer, and whether it is active or Provisional."""
+    with engine.connect() as conn:
+        row = conn.execute(
+            text(
+                "SELECT s.security_id, s.name, s.type, s.verified, i.name AS issuer, p.ticker, p.valid_to "
+                "FROM securities s LEFT JOIN issuers i ON i.cik = s.issuer_cik "
+                "LEFT JOIN LATERAL (SELECT ticker, valid_to FROM ticker_periods WHERE security_id = s.security_id "
+                "ORDER BY valid_from DESC NULLS LAST LIMIT 1) p ON true WHERE s.security_id = :id"
+            ),
+            {"id": security_id},
+        ).one_or_none()
+    if row is None:
+        raise HTTPException(404, f"unknown Security {security_id}")
+    return {
+        "security_id": row.security_id, "ticker": row.ticker, "name": row.name, "type": row.type, "issuer": row.issuer,
+        "active": row.ticker is not None and row.valid_to is None, "provisional": not row.verified,
+    }
 
 
 @router.get("/factors/vintage", response_model=VintageReport)
