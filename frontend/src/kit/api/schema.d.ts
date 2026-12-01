@@ -102,6 +102,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/market/securities/{security_id}/daily-bars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Daily Bars
+         * @description A Security's full Daily Bar history on a Price Basis (volume is always split-adjusted), plus missing trading days.
+         */
+        get: operations["daily_bars_api_market_securities__security_id__daily_bars_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/market/tickers/{ticker}": {
         parameters: {
             query?: never;
@@ -289,6 +309,30 @@ export interface components {
             t: number;
             /** Value */
             value: number;
+        };
+        /** DailyBarOut */
+        DailyBarOut: {
+            /** Close */
+            close: number;
+            /** Date */
+            date: string;
+            /** High */
+            high: number;
+            /** Low */
+            low: number;
+            /** Open */
+            open: number;
+            /** Volume */
+            volume: number;
+            /** Vwap */
+            vwap: number;
+        };
+        /** DailyBars */
+        DailyBars: {
+            /** Bars */
+            bars: components["schemas"]["DailyBarOut"][];
+            /** Gaps */
+            gaps: string[];
         };
         /** ExposurePoint */
         ExposurePoint: {
@@ -725,6 +769,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SecurityDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    daily_bars_api_market_securities__security_id__daily_bars_get: {
+        parameters: {
+            query?: {
+                basis?: "split" | "total_return" | "unadjusted";
+            };
+            header?: never;
+            path: {
+                security_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyBars"];
                 };
             };
             /** @description Validation Error */

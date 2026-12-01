@@ -14,6 +14,7 @@ function stub(results: (q: string) => unknown[]) {
   const fetchMock = vi.fn((url: string) => {
     if (url.startsWith("/api/market/securities?"))
       return Promise.resolve(json(results(new URL(url, "http://x").searchParams.get("q") ?? "")));
+    if (url.includes("/daily-bars")) return Promise.resolve(json({ bars: [], gaps: [] }));
     if (url.startsWith("/api/market/securities/"))
       return Promise.resolve(json({ security_id: 7, ticker: "META", name: "Meta", type: "common_stock", issuer: null, active: true, provisional: false }));
     return Promise.resolve(json({ dollars: "1", unpriced_messages: 0 }));
