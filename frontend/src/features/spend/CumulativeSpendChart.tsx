@@ -1,4 +1,4 @@
-import { formatDollars, formatLocal } from './format'
+import { formatDollars, formatLocal } from '@/kit/format'
 
 export type SeriesPoint = { timestamp: string; dollars: string }
 

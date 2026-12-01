@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Route, Routes } from 'react-router-dom'
-import FeatureDetailPage from './FeatureDetailPage'
+import FeatureDetailPage from '@/features/spend/FeatureDetailPage'
 import Header from './Header'
-import FactorExposuresPage from './FactorExposuresPage'
-import SpendPage from './SpendPage'
+import FactorExposuresPage from '@/features/factors/FactorExposuresPage'
+import SpendPage from '@/features/spend/SpendPage'
 
 type Health = 'loading' | 'ok' | 'unreachable'
 

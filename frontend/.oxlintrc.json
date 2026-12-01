@@ -1,8 +1,204 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
+  "plugins": [
+    "react",
+    "typescript",
+    "oxc"
+  ],
   "rules": {
     "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
+    "react/only-export-components": [
+      "warn",
+      {
+        "allowConstantExport": true
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": [
+        "src/app/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/charts/primitives/**"
+                ],
+                "message": "Chart primitives are private to kit/charts. Use a named chart wrapper."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/features/spend/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/charts/primitives/**"
+                ],
+                "message": "Chart primitives are private to kit/charts. Use a named chart wrapper."
+              },
+              {
+                "group": [
+                  "@/features/factors/**",
+                  "**/features/factors/**",
+                  "../../**",
+                  "@/app/**"
+                ],
+                "message": "A feature may import only kit and itself, not other features or the app shell."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/features/factors/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/charts/primitives/**"
+                ],
+                "message": "Chart primitives are private to kit/charts. Use a named chart wrapper."
+              },
+              {
+                "group": [
+                  "@/features/spend/**",
+                  "**/features/spend/**",
+                  "../../**",
+                  "@/app/**"
+                ],
+                "message": "A feature may import only kit and itself, not other features or the app shell."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/kit/*.ts",
+        "src/kit/*.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/charts/primitives/**"
+                ],
+                "message": "Chart primitives are private to kit/charts. Use a named chart wrapper."
+              },
+              {
+                "group": [
+                  "@/features/**",
+                  "**/features/**",
+                  "@/app/**"
+                ],
+                "message": "kit knows nothing about features or the app shell."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/kit/charts/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@/features/**",
+                  "**/features/**",
+                  "@/app/**"
+                ],
+                "message": "kit knows nothing about features or the app shell."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/features/spend/**/*.test.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/charts/primitives/**"
+                ],
+                "message": "Chart primitives are private to kit/charts. Use a named chart wrapper."
+              },
+              {
+                "group": [
+                  "@/features/factors/**",
+                  "**/features/factors/**",
+                  "../../**"
+                ],
+                "message": "A feature may not import another feature."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/features/factors/**/*.test.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/charts/primitives/**"
+                ],
+                "message": "Chart primitives are private to kit/charts. Use a named chart wrapper."
+              },
+              {
+                "group": [
+                  "@/features/spend/**",
+                  "**/features/spend/**",
+                  "../../**"
+                ],
+                "message": "A feature may not import another feature."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
 }

@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeAll, expect, test, vi } from "vitest";
-import App from "./App";
+import App from "@/app/App";
 import SpendPage from "./SpendPage";
 
 beforeAll(() => {

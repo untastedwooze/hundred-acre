@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, test, vi } from "vitest";
-import App from "./App";
+import App from "@/app/App";
 import FactorExposuresPage from "./FactorExposuresPage";
 
 afterEach(() => vi.unstubAllGlobals());

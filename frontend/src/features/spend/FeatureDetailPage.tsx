@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { formatDollars, formatLocal } from './spend/format'
+import { formatDollars, formatLocal } from '@/kit/format'
 
 type Amount = { dollars: string }
 type Detail = {
