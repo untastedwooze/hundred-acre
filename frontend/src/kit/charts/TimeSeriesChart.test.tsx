@@ -67,3 +67,34 @@ test('double-click asks a controlled chart to reset its time range', () => {
   // Controlled: the chart does not change its own range.
   expect(container.firstElementChild!.getAttribute('data-range-to')).toBe(String(DAY))
 })
+
+
+test('exposes an accessible name and is focusable', () => {
+  render(<TimeSeriesChart label="Equity curve" unit="count" series={series} />)
+  const chart = screen.getByRole('img', { name: 'Equity curve' })
+  expect(chart.getAttribute('tabindex')).toBe('0')
+})
+
+test('arrow keys move the focused point and update the tooltip', () => {
+  render(<TimeSeriesChart label="Test" unit="count" series={series} />)
+  const chart = screen.getByRole('img', { name: 'Test' })
+  fireEvent.keyDown(chart, { key: 'ArrowRight' })
+  expect(screen.getByRole('tooltip').textContent).toContain('Alpha: 10')
+  fireEvent.keyDown(chart, { key: 'ArrowRight' })
+  expect(screen.getByRole('tooltip').textContent).toContain('Alpha: 20')
+  fireEvent.keyDown(chart, { key: 'ArrowLeft' })
+  expect(screen.getByRole('tooltip').textContent).toContain('Alpha: 10')
+  fireEvent.keyDown(chart, { key: 'End' })
+  expect(screen.getByRole('tooltip').textContent).toContain('Alpha: 15')
+  fireEvent.keyDown(chart, { key: 'ArrowRight' }) // clamps at the end
+  expect(screen.getByRole('tooltip').textContent).toContain('Alpha: 15')
+  fireEvent.keyDown(chart, { key: 'Escape' })
+  expect(screen.queryByRole('tooltip')).toBeNull()
+})
+
+test('keyboard moves report through onCrosshairChange', () => {
+  const onChange = vi.fn()
+  render(<TimeSeriesChart label="Test" unit="count" series={series} onCrosshairChange={onChange} />)
+  fireEvent.keyDown(screen.getByRole('img', { name: 'Test' }), { key: 'ArrowRight' })
+  expect(onChange).toHaveBeenCalledWith(0)
+})
