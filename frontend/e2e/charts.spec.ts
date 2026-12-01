@@ -30,6 +30,8 @@ test.describe('touch', () => {
     await openGallery(page)
     const chart = page.getByRole('img', { name: 'Sample categorical lines' })
     await chart.scrollIntoViewIfNeeded()
+    // The chart first renders at a fallback width and is resized to its container; tap only once it has settled.
+    await expect.poll(async () => (await chart.boundingBox())!.width).toBeLessThanOrEqual(390)
     const box = (await chart.boundingBox())!
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
     await expect(page.getByRole('tooltip')).toBeVisible()

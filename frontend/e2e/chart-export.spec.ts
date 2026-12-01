@@ -42,3 +42,31 @@ for (const theme of themes) {
     expect(pixel).toBe(theme.surface.bg.toLowerCase())
   })
 }
+
+test('PNG export includes marks drawn on canvas', async ({ page }) => {
+  await openGallery(page, themes[0].id)
+  const group = page.getByRole('group', { name: 'Export Sample dense canvas' })
+  const [download] = await Promise.all([page.waitForEvent('download'), group.getByRole('button', { name: 'PNG' }).click()])
+  const bytes = (await readFile((await download.path())!)).toString('base64')
+  // Count non-background pixels inside the plot: without the canvas layer only thin gridlines remain.
+  const result = await page.evaluate<{ n: number }>(`(async () => {
+    const img = new Image()
+    img.src = 'data:image/png;base64,${bytes}'
+    await img.decode()
+    const c = document.createElement('canvas')
+    c.width = img.width; c.height = img.height
+    const ctx = c.getContext('2d')
+    ctx.drawImage(img, 0, 0)
+    const d = ctx.getImageData(0, 0, c.width, c.height).data
+    const bg = [d[0], d[1], d[2]]
+    let n = 0
+    for (let i = 0; i < d.length; i += 4) {
+      const x = (i / 4) % c.width, y = Math.floor(i / 4 / c.width)
+      // Plot interior only (clear of the axes and legend), at 2x.
+      if (x < 140 || x > c.width - 40 || y < 40 || y > 440) continue
+      if (Math.abs(d[i] - bg[0]) + Math.abs(d[i+1] - bg[1]) + Math.abs(d[i+2] - bg[2]) > 60) n++
+    }
+    return { n, w: c.width, h: c.height }
+  })()`)
+  expect(result.n).toBeGreaterThan(20000)
+})

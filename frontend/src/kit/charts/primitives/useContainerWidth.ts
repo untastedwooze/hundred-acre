@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 
 const FALLBACK = 640
 
@@ -6,7 +6,8 @@ const FALLBACK = 640
 export function useContainerWidth() {
   const ref = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(FALLBACK)
-  useEffect(() => {
+  // Layout effect: measure before first paint, so the chart never renders (or gets tapped) at the 640px fallback.
+  useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
     const measure = () => setWidth(el.getBoundingClientRect().width || FALLBACK)

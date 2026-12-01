@@ -1,5 +1,5 @@
 /** Serialises an SVG with every `var(--token)` replaced by its current computed value, on the current theme's background. */
-export function themedSvgMarkup(svg: SVGSVGElement): { markup: string; width: number; height: number } {
+export function themedSvgMarkup(svg: SVGSVGElement, background = true): { markup: string; width: number; height: number } {
   const style = getComputedStyle(svg)
   const width = Number(svg.getAttribute('width')) || svg.clientWidth
   const height = Number(svg.getAttribute('height')) || svg.clientHeight
@@ -8,7 +8,7 @@ export function themedSvgMarkup(svg: SVGSVGElement): { markup: string; width: nu
   const bg = style.getPropertyValue('--surface-bg').trim() || 'transparent'
   const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
   for (const [k, v] of Object.entries({ width: '100%', height: '100%', fill: bg })) rect.setAttribute(k, v)
-  clone.insertBefore(rect, clone.firstChild)
+  if (background) clone.insertBefore(rect, clone.firstChild)
   const font = style.fontFamily
   const markup = new XMLSerializer()
     .serializeToString(clone)
@@ -22,7 +22,9 @@ const LEGEND_ROW = 22
 
 /** Renders the chart's SVG to a PNG blob at 2x, in the current theme, with a legend strip when `legend` is given. */
 export async function svgToPngBlob(svg: SVGSVGElement, legend: LegendKey[] = []): Promise<Blob> {
-  const { markup, width, height: plotHeight } = themedSvgMarkup(svg)
+  // Dense series are drawn on canvases laid under the SVG; they are composited beneath it, so the SVG goes in without its own background.
+  const layers = [...(svg.parentElement?.querySelectorAll<HTMLCanvasElement>('canvas[data-canvas-marks]') ?? [])]
+  const { markup, width, height: plotHeight } = themedSvgMarkup(svg, layers.length === 0)
   const style = getComputedStyle(svg)
   const font = `12px ${style.fontFamily}`
   const measure = document.createElement('canvas').getContext('2d')
@@ -56,6 +58,11 @@ export async function svgToPngBlob(svg: SVGSVGElement, legend: LegendKey[] = [])
   ctx.scale(scale, scale)
   ctx.fillStyle = style.getPropertyValue('--surface-bg').trim() || '#fff'
   ctx.fillRect(0, 0, width, height)
+  const svgBox = svg.getBoundingClientRect()
+  for (const layer of layers) {
+    const box = layer.getBoundingClientRect()
+    if (layer.width > 0 && layer.height > 0) ctx.drawImage(layer, box.left - svgBox.left, box.top - svgBox.top, box.width, box.height)
+  }
   ctx.drawImage(img, 0, 0, width, plotHeight)
   ctx.font = font
   ctx.textBaseline = 'middle'
