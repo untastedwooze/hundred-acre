@@ -1,0 +1,1022 @@
+{
+  "components": {
+    "schemas": {
+      "AttributionBody": {
+        "properties": {
+          "target_issue": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Issue"
+          }
+        },
+        "required": [
+          "target_issue"
+        ],
+        "title": "AttributionBody",
+        "type": "object"
+      },
+      "AttributionResult": {
+        "properties": {
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "source": {
+            "const": "manual",
+            "title": "Source",
+            "type": "string"
+          },
+          "target_issue": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Issue"
+          }
+        },
+        "required": [
+          "session_id",
+          "source",
+          "target_issue"
+        ],
+        "title": "AttributionResult",
+        "type": "object"
+      },
+      "FeatureDetail": {
+        "properties": {
+          "build_dollars": {
+            "title": "Build Dollars",
+            "type": "string"
+          },
+          "by_model": {
+            "items": {
+              "$ref": "#/components/schemas/ModelSpend"
+            },
+            "title": "By Model",
+            "type": "array"
+          },
+          "by_session": {
+            "items": {
+              "$ref": "#/components/schemas/SessionSpend"
+            },
+            "title": "By Session",
+            "type": "array"
+          },
+          "by_stage": {
+            "items": {
+              "$ref": "#/components/schemas/StageSpend"
+            },
+            "title": "By Stage",
+            "type": "array"
+          },
+          "by_sub_issue": {
+            "items": {
+              "$ref": "#/components/schemas/SubIssueSpend"
+            },
+            "title": "By Sub Issue",
+            "type": "array"
+          },
+          "dollars": {
+            "title": "Dollars",
+            "type": "string"
+          },
+          "github_available": {
+            "const": true,
+            "default": true,
+            "title": "Github Available",
+            "type": "boolean"
+          },
+          "issue": {
+            "title": "Issue",
+            "type": "integer"
+          },
+          "maintenance_dollars": {
+            "title": "Maintenance Dollars",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "unpriced_messages": {
+            "title": "Unpriced Messages",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "issue",
+          "title",
+          "state",
+          "dollars",
+          "build_dollars",
+          "maintenance_dollars",
+          "unpriced_messages",
+          "by_stage",
+          "by_sub_issue",
+          "by_model",
+          "by_session"
+        ],
+        "title": "FeatureDetail",
+        "type": "object"
+      },
+      "FeatureSpend": {
+        "properties": {
+          "build_dollars": {
+            "title": "Build Dollars",
+            "type": "string"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "dollars": {
+            "title": "Dollars",
+            "type": "string"
+          },
+          "issue": {
+            "title": "Issue",
+            "type": "integer"
+          },
+          "low_confidence_sessions": {
+            "title": "Low Confidence Sessions",
+            "type": "integer"
+          },
+          "maintenance_dollars": {
+            "title": "Maintenance Dollars",
+            "type": "string"
+          },
+          "sessions": {
+            "title": "Sessions",
+            "type": "integer"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "issue",
+          "title",
+          "state",
+          "dollars",
+          "build_dollars",
+          "maintenance_dollars",
+          "completed_at",
+          "sessions",
+          "low_confidence_sessions"
+        ],
+        "title": "FeatureSpend",
+        "type": "object"
+      },
+      "FeaturesReport": {
+        "properties": {
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/FeatureSpend"
+            },
+            "title": "Features",
+            "type": "array"
+          },
+          "github_available": {
+            "title": "Github Available",
+            "type": "boolean"
+          },
+          "overhead_dollars": {
+            "title": "Overhead Dollars",
+            "type": "string"
+          },
+          "unpriced_messages": {
+            "title": "Unpriced Messages",
+            "type": "integer"
+          },
+          "unresolved_dollars": {
+            "title": "Unresolved Dollars",
+            "type": "string"
+          }
+        },
+        "required": [
+          "github_available",
+          "features",
+          "overhead_dollars",
+          "unresolved_dollars",
+          "unpriced_messages"
+        ],
+        "title": "FeaturesReport",
+        "type": "object"
+      },
+      "GithubUnavailableDetail": {
+        "properties": {
+          "github_available": {
+            "const": false,
+            "default": false,
+            "title": "Github Available",
+            "type": "boolean"
+          }
+        },
+        "title": "GithubUnavailableDetail",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "ModelSpend": {
+        "properties": {
+          "dollars": {
+            "title": "Dollars",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "dollars"
+        ],
+        "title": "ModelSpend",
+        "type": "object"
+      },
+      "SeriesPoint": {
+        "properties": {
+          "dollars": {
+            "title": "Dollars",
+            "type": "string"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "timestamp",
+          "dollars"
+        ],
+        "title": "SeriesPoint",
+        "type": "object"
+      },
+      "SessionAttribution": {
+        "properties": {
+          "dollars": {
+            "title": "Dollars",
+            "type": "string"
+          },
+          "last_seen": {
+            "title": "Last Seen",
+            "type": "string"
+          },
+          "low_confidence": {
+            "title": "Low Confidence",
+            "type": "boolean"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "inferred",
+              "manual"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "target_issue": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Issue"
+          },
+          "target_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Title"
+          }
+        },
+        "required": [
+          "session_id",
+          "dollars",
+          "last_seen",
+          "source",
+          "target_issue",
+          "target_title",
+          "low_confidence"
+        ],
+        "title": "SessionAttribution",
+        "type": "object"
+      },
+      "SessionSpend": {
+        "properties": {
+          "dollars": {
+            "title": "Dollars",
+            "type": "string"
+          },
+          "first_seen": {
+            "title": "First Seen",
+            "type": "string"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "sub_issue": {
+            "title": "Sub Issue",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "session_id",
+          "stage",
+          "sub_issue",
+          "first_seen",
+          "dollars"
+        ],
+        "title": "SessionSpend",
+        "type": "object"
+      },
+      "SessionsReport": {
+        "properties": {
+          "github_available": {
+            "title": "Github Available",
+            "type": "boolean"
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/SessionAttribution"
+            },
+            "title": "Sessions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "github_available",
+          "sessions"
+        ],
+        "title": "SessionsReport",
+        "type": "object"
+      },
+      "SpendSeries": {
+        "properties": {
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/SeriesPoint"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "unpriced_messages": {
+            "title": "Unpriced Messages",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "points",
+          "unpriced_messages"
+        ],
+        "title": "SpendSeries",
+        "type": "object"
+      },
+      "StageSpend": {
+        "properties": {
+          "dollars": {
+            "title": "Dollars",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "dollars"
+        ],
+        "title": "StageSpend",
+        "type": "object"
+      },
+      "SubIssueSpend": {
+        "properties": {
+          "dollars": {
+            "title": "Dollars",
+            "type": "string"
+          },
+          "issue": {
+            "title": "Issue",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "issue",
+          "title",
+          "dollars"
+        ],
+        "title": "SubIssueSpend",
+        "type": "object"
+      },
+      "SurfaceFeature": {
+        "properties": {
+          "dollars": {
+            "title": "Dollars",
+            "type": "string"
+          },
+          "issue": {
+            "title": "Issue",
+            "type": "integer"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "issue",
+          "title",
+          "state",
+          "dollars"
+        ],
+        "title": "SurfaceFeature",
+        "type": "object"
+      },
+      "SurfaceSpend": {
+        "properties": {
+          "feature": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SurfaceFeature"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "github_available": {
+            "title": "Github Available",
+            "type": "boolean"
+          },
+          "surface": {
+            "title": "Surface",
+            "type": "string"
+          }
+        },
+        "required": [
+          "github_available",
+          "surface",
+          "feature"
+        ],
+        "title": "SurfaceSpend",
+        "type": "object"
+      },
+      "TotalSpend": {
+        "properties": {
+          "dollars": {
+            "title": "Dollars",
+            "type": "string"
+          },
+          "has_unpriced": {
+            "title": "Has Unpriced",
+            "type": "boolean"
+          },
+          "unpriced_messages": {
+            "title": "Unpriced Messages",
+            "type": "integer"
+          },
+          "unpriced_models": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unpriced Models",
+            "type": "array"
+          },
+          "unpriced_tokens": {
+            "title": "Unpriced Tokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dollars",
+          "unpriced_messages",
+          "unpriced_tokens",
+          "unpriced_models",
+          "has_unpriced"
+        ],
+        "title": "TotalSpend",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "hundred-acre",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/health": {
+      "get": {
+        "operationId": "health_api_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Health Api Health Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health"
+      }
+    },
+    "/api/market/factors/exposures": {
+      "get": {
+        "description": "One Security's rolling Factor Exposures for a model. Always 200: when there is nothing to chart,\n`series` is empty and `empty_reason`/`message` say why.",
+        "operationId": "factor_exposures_api_market_factors_exposures_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "ticker",
+            "required": true,
+            "schema": {
+              "title": "Ticker",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "default": "ff6",
+              "enum": [
+                "ff6",
+                "ff3",
+                "capm"
+              ],
+              "title": "Model",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "on",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "On"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Factor Exposures Api Market Factors Exposures Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Factor Exposures"
+      }
+    },
+    "/api/market/factors/vintage": {
+      "get": {
+        "description": "The Reference Factor Return vintage in use and its through-date; `vintage` is null before the first import.",
+        "operationId": "factor_vintage_api_market_factors_vintage_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Factor Vintage Api Market Factors Vintage Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Factor Vintage"
+      }
+    },
+    "/api/market/securities/{ticker}": {
+      "get": {
+        "description": "The Security a Ticker referred to on a date (default today).",
+        "operationId": "resolve_ticker_api_market_securities__ticker__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticker",
+            "required": true,
+            "schema": {
+              "title": "Ticker",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "on",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "On"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Resolve Ticker Api Market Securities  Ticker  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resolve Ticker"
+      }
+    },
+    "/api/spend/features": {
+      "get": {
+        "description": "Per-Feature Spend and Overhead. When GitHub is unreachable, `github_available` is false and\n`features` is empty; this endpoint still answers 200 so only the Spend views degrade.",
+        "operationId": "get_features_api_spend_features_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeaturesReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Features"
+      }
+    },
+    "/api/spend/features/{issue}": {
+      "get": {
+        "description": "One Feature's Spend by Stage, sub-issue, model and Session. 404 unless `issue` is a top-level\nissue; when GitHub is unreachable it answers 200 with `github_available` false.",
+        "operationId": "get_feature_detail_api_spend_features__issue__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "issue",
+            "required": true,
+            "schema": {
+              "title": "Issue",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/FeatureDetail"
+                    },
+                    {
+                      "$ref": "#/components/schemas/GithubUnavailableDetail"
+                    }
+                  ],
+                  "title": "Response Get Feature Detail Api Spend Features  Issue  Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Feature Detail"
+      }
+    },
+    "/api/spend/series": {
+      "get": {
+        "operationId": "get_spend_series_api_spend_series_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendSeries"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Spend Series"
+      }
+    },
+    "/api/spend/sessions": {
+      "get": {
+        "description": "Sessions with their Attribution. `needs_review=true` lists only low-confidence ones.\nWhen GitHub is unreachable, `github_available` is false and `sessions` is empty.",
+        "operationId": "get_sessions_api_spend_sessions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "needs_review",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Needs Review",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionsReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Sessions"
+      }
+    },
+    "/api/spend/sessions/{session_id}/attribution": {
+      "post": {
+        "description": "Manually re-attribute a Session to a Feature (any issue in it) or Overhead.",
+        "operationId": "post_attribution_api_spend_sessions__session_id__attribution_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttributionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttributionResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Attribution"
+      }
+    },
+    "/api/spend/surfaces/{name}": {
+      "get": {
+        "description": "The Spend of the Feature that declares UI Surface `name` ($0 for a Feature with no Spend yet). 404 if\nno Feature declares it; 200 with `github_available: false` when GitHub is unreachable.",
+        "operationId": "get_surface_spend_api_spend_surfaces__name__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurfaceSpend"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Surface Spend"
+      }
+    },
+    "/api/spend/total": {
+      "get": {
+        "operationId": "get_total_spend_api_spend_total_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TotalSpend"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Total Spend"
+      }
+    }
+  }
+}

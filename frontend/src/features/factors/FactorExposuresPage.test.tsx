@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { AppProviders } from "@/kit/testing";
 import { afterEach, expect, test, vi } from "vitest";
 import App from "@/app/App";
 import FactorExposuresPage from "./FactorExposuresPage";
@@ -38,7 +38,7 @@ function stub(responder: (url: string) => unknown) {
   return fetchMock;
 }
 
-const renderPage = () => render(<MemoryRouter><FactorExposuresPage /></MemoryRouter>);
+const renderPage = () => render(<AppProviders><FactorExposuresPage /></AppProviders>);
 
 function search(ticker: string) {
   fireEvent.change(screen.getByLabelText(/ticker/i), { target: { value: ticker } });
@@ -101,7 +101,7 @@ test("shows the Spend badge for the factor-exposures surface", async () => {
 
 test("is routed at /factors and linked from the Header", async () => {
   stub(() => exposures("ff6", FF6));
-  render(<MemoryRouter initialEntries={["/factors"]}><App /></MemoryRouter>);
+  render(<AppProviders initialEntries={["/factors"]}><App /></AppProviders>);
   expect(await screen.findByRole("heading", { name: /factor exposures/i })).toBeTruthy();
   expect(screen.getByRole("link", { name: /factor exposures/i, description: "" }).getAttribute("href")).toBe("/factors");
 });

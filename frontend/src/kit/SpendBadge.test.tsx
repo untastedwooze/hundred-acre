@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { AppProviders } from "@/kit/testing";
 import { afterEach, expect, test, vi } from "vitest";
 import SpendBadge from "@/kit/SpendBadge";
 
@@ -17,9 +17,9 @@ function stub(response: { ok: boolean; status?: number; body?: unknown } | "netw
 
 const renderBadge = (surface = "spend") =>
   render(
-    <MemoryRouter>
+    <AppProviders>
       <SpendBadge surface={surface} />
-    </MemoryRouter>,
+    </AppProviders>,
   );
 
 test("shows what the surface's Feature cost to build, linking to its breakdown", async () => {

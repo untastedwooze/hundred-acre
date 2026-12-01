@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { AppProviders } from "@/kit/testing";
 import { afterEach, beforeAll, expect, test, vi } from "vitest";
 import App from "@/app/App";
 import SpendPage from "./SpendPage";
@@ -29,9 +29,9 @@ function stubSeries(body: unknown, features: unknown = { github_available: true,
 
 const renderPage = () =>
   render(
-    <MemoryRouter>
+    <AppProviders>
       <SpendPage />
-    </MemoryRouter>,
+    </AppProviders>,
   );
 
 test("the Spend page carries the Spend badge for its own UI Surface", async () => {
@@ -109,9 +109,9 @@ test("states what the figure covers and excludes", async () => {
 test("the header total links to the Spend page, which is routed at /spend", async () => {
   stubSeries(series);
   render(
-    <MemoryRouter initialEntries={["/"]}>
+    <AppProviders initialEntries={["/"]}>
       <App />
-    </MemoryRouter>,
+    </AppProviders>,
   );
   const link = await screen.findByRole("link", { name: /spend to date/i });
   expect(link.getAttribute("href")).toBe("/spend");
@@ -120,9 +120,9 @@ test("the header total links to the Spend page, which is routed at /spend", asyn
 test("/spend renders the Spend page inside the app", async () => {
   stubSeries(series);
   render(
-    <MemoryRouter initialEntries={["/spend"]}>
+    <AppProviders initialEntries={["/spend"]}>
       <App />
-    </MemoryRouter>,
+    </AppProviders>,
   );
   expect(await screen.findByRole("heading", { name: /^spend$/i })).toBeTruthy();
   expect(await screen.findByRole("img", { name: /cumulative spend/i })).toBeTruthy();
@@ -144,7 +144,24 @@ test("marks each Feature's completion on the cumulative chart", async () => {
 
 test("still draws the chart, without markers, when Feature data is unavailable", async () => {
   stubSeries(series, { github_available: false, features: [] });
-  render(<SpendPage />);
+  render(<SpendPage />, { wrapper: AppProviders });
   const chart = await screen.findByRole("img", { name: /cumulative spend/i });
   expect(chart.querySelectorAll("[data-feature-marker]")).toHaveLength(0);
+});
+
+test("requests the Feature list once although the table, chart markers and re-attribute options all need it", async () => {
+  const fetchMock = stubSeries(series, {
+    github_available: true,
+    features: [
+      {
+        issue: 1, title: "Spend tracking", state: "open", dollars: "5", build_dollars: "5",
+        maintenance_dollars: "0", completed_at: null, sessions: 1, low_confidence_sessions: 0,
+      },
+    ],
+    overhead_dollars: "0", unresolved_dollars: "0", unpriced_messages: 0,
+  });
+  renderPage();
+  await screen.findByRole("img", { name: /cumulative spend/i });
+  await screen.findByRole("link", { name: /#1 Spend tracking/ });
+  expect(fetchMock.mock.calls.filter(([url]) => url === "/api/spend/features")).toHaveLength(1);
 });

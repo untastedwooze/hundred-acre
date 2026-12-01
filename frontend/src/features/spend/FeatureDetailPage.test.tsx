@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { Route, Routes } from "react-router-dom";
+import { AppProviders } from "@/kit/testing";
 import { afterEach, expect, test, vi } from "vitest";
 import FeatureDetailPage from "./FeatureDetailPage";
 
@@ -33,11 +34,11 @@ function renderAt(path: string, response: unknown) {
   const fetchMock = vi.fn().mockResolvedValue(response);
   vi.stubGlobal("fetch", fetchMock);
   render(
-    <MemoryRouter initialEntries={[path]}>
+    <AppProviders initialEntries={[path]}>
       <Routes>
         <Route path="/spend/features/:issue" element={<FeatureDetailPage />} />
       </Routes>
-    </MemoryRouter>,
+    </AppProviders>,
   );
   return fetchMock;
 }
@@ -84,11 +85,11 @@ test("says Feature data is unavailable when GitHub is unreachable", async () => 
 test("says the breakdown is unavailable when the API fails", async () => {
   vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("down")));
   render(
-    <MemoryRouter initialEntries={["/spend/features/1"]}>
+    <AppProviders initialEntries={["/spend/features/1"]}>
       <Routes>
         <Route path="/spend/features/:issue" element={<FeatureDetailPage />} />
       </Routes>
-    </MemoryRouter>,
+    </AppProviders>,
   );
   expect(await screen.findByText(/breakdown unavailable/i)).toBeTruthy();
 });
