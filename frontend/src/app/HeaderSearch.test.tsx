@@ -15,7 +15,7 @@ function stub(results: (q: string) => unknown[]) {
     if (url.startsWith("/api/market/securities?"))
       return Promise.resolve(json(results(new URL(url, "http://x").searchParams.get("q") ?? "")));
     if (url.startsWith("/api/market/securities/"))
-      return Promise.resolve(json({ security_id: 7, ticker: "META", name: "Meta", type: "common_stock", issuer: null, active: true, provisional: false }));
+      return Promise.resolve(json({ security_id: 7, ticker: "META", name: "Meta", type: "common_stock", issuer: null, active: true, provisional: false, ticker_history: [], delisting: null }));
     return Promise.resolve(json({ dollars: "1", unpriced_messages: 0 }));
   });
   vi.stubGlobal("fetch", fetchMock);
