@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { formatMoney } from '@/kit/formatters'
+import ThemeSwitcher from '@/kit/ThemeSwitcher'
 
 type Total = { dollars: string; unpriced_messages: number }
 type State = { status: 'loading' } | { status: 'unavailable' } | { status: 'ok'; total: Total }
@@ -33,6 +34,7 @@ export default function Header() {
         )}
         {state.status === 'unavailable' && 'Spend unavailable'}
       </span>
+      <ThemeSwitcher />
     </header>
   )
 }
