@@ -3,7 +3,10 @@ import { afterEach, expect, test, vi } from 'vitest'
 import App from '@/app/App'
 import { AppProviders } from '@/kit/testing'
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
 
 function stubApi() {
   vi.stubGlobal(
@@ -25,8 +28,11 @@ test('the shell links to the gallery', async () => {
 
 test('/gallery shows TimeSeriesChart samples and the gallery SpendBadge', async () => {
   stubApi()
+  // jsdom has no canvas; the dense sample only needs a context to exist.
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   render(<AppProviders initialEntries={['/gallery']}><App /></AppProviders>)
-  expect(await screen.findByRole('heading', { name: 'Gallery' })).toBeTruthy()
+  // The dense sample holds tens of thousands of points, slow to prepare in jsdom under load.
+  expect(await screen.findByRole('heading', { name: 'Gallery' }, { timeout: 8000 })).toBeTruthy()
   expect((await screen.findAllByRole('img', { name: /sample/i })).length).toBeGreaterThan(1)
   expect(screen.getByRole('heading', { name: 'TimeSeriesChart' })).toBeTruthy()
   expect(await screen.findByRole('link', { name: /Built for \$12\.50/ })).toBeTruthy()

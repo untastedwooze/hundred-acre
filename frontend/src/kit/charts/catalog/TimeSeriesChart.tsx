@@ -5,6 +5,8 @@ import type { Range } from '../primitives/zoom'
 import { scaleLinear, scaleLog, scaleTime } from 'd3-scale'
 import { extent } from 'd3-array'
 import { formatBps, formatCount, formatDate, formatMoney, formatNumber, formatPercent } from '@/kit/formatters'
+import { useTheme } from '@/kit/theme'
+import { CanvasMarks, type CanvasLayer } from '../primitives/CanvasMarks'
 import { XAxis, YAxis, type Margin } from '../primitives/axes'
 import { yAxisMargin } from '../primitives/yAxisMargin'
 import { AreaMark, LineMark, type Curve } from '../primitives/marks'
@@ -60,6 +62,8 @@ export type TimeSeriesChartProps = {
    * No effect outside a group; explicit crosshair / timeRange props take precedence.
    */
   linked?: boolean
+  /** A series with more visible points than this is drawn on canvas instead of SVG. Default 2000. */
+  canvasThreshold?: number
 }
 
 const formatters: Record<Unit, (v: number) => string> = {
@@ -87,12 +91,14 @@ export default function TimeSeriesChart({
   timeRange,
   onTimeRangeChange,
   linked = false,
+  canvasThreshold = 2000,
 }: TimeSeriesChartProps) {
   const group = useChartGroup()
   const g = linked ? group : null
   const { ref, width } = useContainerWidth()
   const svgRef = useRef<SVGSVGElement>(null)
   const touching = useRef(false)
+  const theme = useTheme()
   const [innerCrosshair, setInnerCrosshair] = useState<number | null>(null)
   const controlled = crosshair !== undefined
   const cursor = controlled ? crosshair : g ? g.crosshair : innerCrosshair
@@ -128,7 +134,8 @@ export default function TimeSeriesChart({
   // Colours follow a series' position in `series`, so hiding one never recolours the others.
   const colors = series.map(colorOf)
   const visible = series
-    .map((s, i) => ({ ...s, color: colors[i] }))
+    // Canvas cannot read CSS variables, so it gets the same tokens resolved from the active theme object.
+    .map((s, i) => ({ ...s, color: colors[i], canvasColor: s.tone ? theme.tone[s.tone] : theme.series[i % 8] }))
     .filter((s) => !hidden.has(s.id))
     .map((s) => ({
     ...s,
@@ -200,6 +207,13 @@ export default function TimeSeriesChart({
     setCursor(times[next].time)
   }
 
+  const dense = visible.map((s) => s.points.length > canvasThreshold)
+  const layers: CanvasLayer[] = visible.flatMap((s, i) =>
+    dense[i]
+      ? [{ id: s.id, points: s.points.map((p) => ({ x: px(p.time), y: y(p.value) })), color: s.canvasColor, mark: s.mark ?? 'line', curve: s.curve ?? 'linear' }]
+      : [],
+  )
+
   const rows =
     snapped === undefined
       ? []
@@ -230,6 +244,7 @@ export default function TimeSeriesChart({
         if (!touching.current) setCursor(null)
       }}
     >
+      {layers.length > 0 && <CanvasMarks layers={layers} width={width} height={HEIGHT} baseline={baseline} />}
       <svg
         ref={svgRef}
         role="img"
@@ -255,7 +270,8 @@ export default function TimeSeriesChart({
             </g>
           )
         })}
-        {visible.map((s) => {
+        {visible.map((s, i) => {
+          if (dense[i]) return <g key={s.id} data-series={s.id} />
           const pts = s.points.map((p) => ({ x: px(p.time), y: y(p.value) }))
           const color = s.color
           return (
