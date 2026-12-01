@@ -13,6 +13,7 @@ const detail = {
 
 function stub(security: { status: number; body?: unknown }) {
   const fetchMock = vi.fn((url: string) => {
+    if (url.endsWith("/corporate-actions")) return Promise.resolve(json([]));
     if (url.startsWith("/api/market/securities/"))
       return Promise.resolve(security.status === 200 ? json(security.body) : { ok: false, status: security.status, json: async () => ({}) });
     if (url.startsWith("/api/spend/surfaces/"))

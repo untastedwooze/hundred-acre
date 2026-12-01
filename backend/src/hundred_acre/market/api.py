@@ -2,10 +2,10 @@
 
 from datetime import date
 from functools import lru_cache
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import Engine, create_engine, text
 
 from hundred_acre.market.db import market_database_url
@@ -156,3 +156,100 @@ def factor_exposures(
         for r in df.sort("window_end").iter_rows(named=True)
     ]
     return {**base, "security_id": security_id, "series": series, "empty_reason": None, "message": None}
+
+
+class SplitAction(BaseModel):
+    kind: Literal["split"] = "split"
+    date: str
+    split_from: float
+    split_to: float
+
+
+class DividendAction(BaseModel):
+    kind: Literal["dividend"] = "dividend"
+    date: str
+    cash_amount: float
+    dividend_type: str | None
+
+
+class SpinoffAction(BaseModel):
+    kind: Literal["spinoff"] = "spinoff"
+    date: str
+    other_security_id: int
+    other_ticker: str | None  # the other Security's current Ticker
+    ratio: float  # child shares per parent share held
+    role: Literal["parent", "child"]  # what this Security is in the spinoff
+
+
+class DelistingAction(BaseModel):
+    kind: Literal["delisting"] = "delisting"
+    date: str  # last trading day
+    outcome: Literal["cash", "conversion", "worthless"]
+    cash_per_share: float | None
+    target_security_id: int | None
+    target_ticker: str | None
+    ratio: float | None
+    assumed: bool
+
+
+CorporateActionRow = Annotated[
+    SplitAction | DividendAction | SpinoffAction | DelistingAction, Field(discriminator="kind")
+]
+
+_CURRENT_TICKER = (
+    "(SELECT ticker FROM ticker_periods WHERE security_id = {col} ORDER BY valid_from DESC NULLS LAST LIMIT 1)"
+)
+
+
+@router.get("/securities/{security_id}/corporate-actions", response_model=list[CorporateActionRow])
+def security_corporate_actions(security_id: int, engine: Engine = Depends(get_market_engine)) -> list[dict]:
+    """A Security's current-revision Corporate Actions, newest first: splits, dividends, spinoffs and its Delisting."""
+    with engine.connect() as conn:
+        if conn.execute(text("SELECT 1 FROM securities WHERE security_id = :s"), {"s": security_id}).first() is None:
+            raise HTTPException(404, f"unknown Security {security_id}")
+        revisions = conn.execute(
+            text(
+                "SELECT r.kind, r.action_date, r.split_from, r.split_to, r.cash_amount, r.dividend_type "
+                "FROM corporate_action_revisions r WHERE r.security_id = :s AND r.revision = "
+                "(SELECT max(revision) FROM corporate_action_revisions x WHERE x.kind = r.kind AND x.source_key = r.source_key)"
+            ),
+            {"s": security_id},
+        ).all()
+        spinoffs = conn.execute(
+            text(
+                "SELECT spin_date, ratio, parent_security_id, child_security_id, "
+                f"{_CURRENT_TICKER.format(col='parent_security_id')} AS parent_ticker, "
+                f"{_CURRENT_TICKER.format(col='child_security_id')} AS child_ticker "
+                "FROM spinoffs WHERE parent_security_id = :s OR child_security_id = :s"
+            ),
+            {"s": security_id},
+        ).all()
+        delisting = conn.execute(
+            text(
+                "SELECT delisted_on, outcome, cash_per_share, target_security_id, ratio, assumed, "
+                f"{_CURRENT_TICKER.format(col='target_security_id')} AS target_ticker "
+                "FROM delistings WHERE security_id = :s"
+            ),
+            {"s": security_id},
+        ).first()
+
+    rows: list[dict] = []
+    for r in revisions:
+        if r.kind == "split":
+            rows.append({"kind": "split", "date": str(r.action_date), "split_from": r.split_from, "split_to": r.split_to})
+        else:
+            rows.append({"kind": "dividend", "date": str(r.action_date), "cash_amount": r.cash_amount, "dividend_type": r.dividend_type})
+    for s in spinoffs:
+        is_parent = s.parent_security_id == security_id
+        rows.append({
+            "kind": "spinoff", "date": str(s.spin_date), "ratio": s.ratio, "role": "parent" if is_parent else "child",
+            "other_security_id": s.child_security_id if is_parent else s.parent_security_id,
+            "other_ticker": s.child_ticker if is_parent else s.parent_ticker,
+        })
+    if delisting is not None:
+        rows.append({
+            "kind": "delisting", "date": str(delisting.delisted_on), "outcome": delisting.outcome,
+            "cash_per_share": delisting.cash_per_share, "target_security_id": delisting.target_security_id,
+            "target_ticker": delisting.target_ticker, "ratio": delisting.ratio, "assumed": delisting.assumed,
+        })
+    return sorted(rows, key=lambda row: row["date"], reverse=True)

@@ -82,6 +82,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/market/securities/{security_id}/corporate-actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Security Corporate Actions
+         * @description A Security's current-revision Corporate Actions, newest first: splits, dividends, spinoffs and its Delisting.
+         */
+        get: operations["security_corporate_actions_api_market_securities__security_id__corporate_actions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/market/tickers/{ticker}": {
         parameters: {
             query?: never;
@@ -269,6 +289,45 @@ export interface components {
             t: number;
             /** Value */
             value: number;
+        };
+        /** DelistingAction */
+        DelistingAction: {
+            /** Assumed */
+            assumed: boolean;
+            /** Cash Per Share */
+            cash_per_share: number | null;
+            /** Date */
+            date: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "delisting";
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "cash" | "conversion" | "worthless";
+            /** Ratio */
+            ratio: number | null;
+            /** Target Security Id */
+            target_security_id: number | null;
+            /** Target Ticker */
+            target_ticker: string | null;
+        };
+        /** DividendAction */
+        DividendAction: {
+            /** Cash Amount */
+            cash_amount: number;
+            /** Date */
+            date: string;
+            /** Dividend Type */
+            dividend_type: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "dividend";
         };
         /** ExposurePoint */
         ExposurePoint: {
@@ -476,6 +535,41 @@ export interface components {
             /** Unpriced Messages */
             unpriced_messages: number;
         };
+        /** SpinoffAction */
+        SpinoffAction: {
+            /** Date */
+            date: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "spinoff";
+            /** Other Security Id */
+            other_security_id: number;
+            /** Other Ticker */
+            other_ticker: string | null;
+            /** Ratio */
+            ratio: number;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "parent" | "child";
+        };
+        /** SplitAction */
+        SplitAction: {
+            /** Date */
+            date: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "split";
+            /** Split From */
+            split_from: number;
+            /** Split To */
+            split_to: number;
+        };
         /** StageSpend */
         StageSpend: {
             /** Dollars */
@@ -657,6 +751,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SecurityDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    security_corporate_actions_api_market_securities__security_id__corporate_actions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                security_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": (components["schemas"]["SplitAction"] | components["schemas"]["DividendAction"] | components["schemas"]["SpinoffAction"] | components["schemas"]["DelistingAction"])[];
                 };
             };
             /** @description Validation Error */
