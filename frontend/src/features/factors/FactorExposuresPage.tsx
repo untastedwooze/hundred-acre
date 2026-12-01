@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { ChartGroup } from '@/kit/charts'
 import SpendBadge from '@/kit/SpendBadge'
 import { useFactorExposures, type Model } from './queries'
@@ -9,8 +10,9 @@ const MODELS: Model[] = ['ff6', 'ff3', 'capm']
 
 /** Rolling Factor Exposures of one Security: each coefficient, alpha (daily) and R² over time. */
 export default function FactorExposuresPage() {
-  const [input, setInput] = useState('')
-  const [ticker, setTicker] = useState<string | null>(null)
+  const [params, setParams] = useSearchParams()
+  const ticker = params.get('ticker')?.trim().toUpperCase() || null
+  const [input, setInput] = useState(ticker ?? '')
   const [model, setModel] = useState<Model>('ff6')
   const query = useFactorExposures(ticker, model)
 
@@ -18,7 +20,7 @@ export default function FactorExposuresPage() {
     e.preventDefault()
     const t = input.trim().toUpperCase()
     if (!t) return
-    setTicker(t)
+    setParams({ ticker: t })
   }
 
   const data = query.data ?? null
