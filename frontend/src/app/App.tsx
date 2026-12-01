@@ -1,22 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useHealth } from './queries'
 import { Route, Routes } from 'react-router-dom'
 import FeatureDetailPage from '@/features/spend/FeatureDetailPage'
 import Header from './Header'
 import FactorExposuresPage from '@/features/factors/FactorExposuresPage'
 import SpendPage from '@/features/spend/SpendPage'
 
-type Health = 'loading' | 'ok' | 'unreachable'
-
 function Home() {
-  const [health, setHealth] = useState<Health>('loading')
-
-  useEffect(() => {
-    fetch('/api/health')
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('bad response'))))
-      .then((body) => setHealth(body.status === 'ok' ? 'ok' : 'unreachable'))
-      .catch(() => setHealth('unreachable'))
-  }, [])
-
+  const { data, isPending } = useHealth()
+  const health = isPending ? 'loading' : data?.status === 'ok' ? 'ok' : 'unreachable'
   return <p>API status: {health}</p>
 }
 

@@ -2,45 +2,25 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import SpendBadge from '@/kit/SpendBadge'
 import SeriesChart from './SeriesChart'
+import { useFactorExposures, type Model } from './queries'
 
-type Beta = { factor: string; value: number; t: number }
-type Point = { window_end: string; alpha: number; r_squared: number; betas: Beta[] }
-type Vintage = { vintage: string; through_date: string }
-type Exposures = { attribution: string; series: Point[]; vintage: Vintage | null; empty_reason: string | null; message: string | null }
-type State = { status: 'idle' } | { status: 'loading' } | { status: 'error' } | { status: 'ok'; data: Exposures }
-
-const MODELS = ['ff6', 'ff3', 'capm'] as const
-type Model = (typeof MODELS)[number]
+const MODELS: Model[] = ['ff6', 'ff3', 'capm']
 
 /** Rolling Factor Exposures of one Security: each coefficient, alpha (daily) and R² over time. */
 export default function FactorExposuresPage() {
   const [input, setInput] = useState('')
   const [ticker, setTicker] = useState<string | null>(null)
   const [model, setModel] = useState<Model>('ff6')
-  const [state, setState] = useState<State>({ status: 'idle' })
-
-  function load(t: string, m: Model) {
-    setState({ status: 'loading' })
-    fetch(`/api/market/factors/exposures?ticker=${encodeURIComponent(t)}&model=${m}`)
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('bad response'))))
-      .then((data: Exposures) => setState({ status: 'ok', data }))
-      .catch(() => setState({ status: 'error' }))
-  }
+  const query = useFactorExposures(ticker, model)
 
   function submit(e: FormEvent) {
     e.preventDefault()
     const t = input.trim().toUpperCase()
     if (!t) return
     setTicker(t)
-    load(t, model)
   }
 
-  function pick(m: Model) {
-    setModel(m)
-    if (ticker) load(ticker, m)
-  }
-
-  const data = state.status === 'ok' ? state.data : null
+  const data = query.data ?? null
   const factors = data?.series[0]?.betas.map((b) => b.factor) ?? []
 
   return (
@@ -56,13 +36,13 @@ export default function FactorExposuresPage() {
           <legend>Model</legend>
           {MODELS.map((m) => (
             <label key={m}>
-              <input type="radio" name="model" checked={model === m} onChange={() => pick(m)} /> {m === 'capm' ? 'CAPM' : m.toUpperCase()}
+              <input type="radio" name="model" checked={model === m} onChange={() => setModel(m)} /> {m === 'capm' ? 'CAPM' : m.toUpperCase()}
             </label>
           ))}
         </fieldset>
       </form>
-      {state.status === 'loading' && <p>Loading…</p>}
-      {state.status === 'error' && <p>Could not load Factor Exposures.</p>}
+      {query.isFetching && <p>Loading…</p>}
+      {query.isError &&<p>Could not load Factor Exposures.</p>}
       {data?.vintage && (
         <p>
           Factor Return vintage {data.vintage.vintage}, through {data.vintage.through_date}
