@@ -454,6 +454,77 @@
         "title": "ResolvedTicker",
         "type": "object"
       },
+      "SecurityDetail": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "issuer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issuer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "provisional": {
+            "title": "Provisional",
+            "type": "boolean"
+          },
+          "security_id": {
+            "title": "Security Id",
+            "type": "integer"
+          },
+          "ticker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticker"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "required": [
+          "security_id",
+          "ticker",
+          "name",
+          "type",
+          "issuer",
+          "active",
+          "provisional"
+        ],
+        "title": "SecurityDetail",
+        "type": "object"
+      },
       "SeriesPoint": {
         "properties": {
           "dollars": {
@@ -971,10 +1042,50 @@
         "summary": "Factor Vintage"
       }
     },
-    "/api/market/securities/{ticker}": {
+    "/api/market/securities/{security_id}": {
+      "get": {
+        "description": "Who a Security is: current Ticker, name, type, Issuer, and whether it is active or Provisional.",
+        "operationId": "security_detail_api_market_securities__security_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "security_id",
+            "required": true,
+            "schema": {
+              "title": "Security Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecurityDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Security Detail"
+      }
+    },
+    "/api/market/tickers/{ticker}": {
       "get": {
         "description": "The Security a Ticker referred to on a date (default today).",
-        "operationId": "resolve_ticker_api_market_securities__ticker__get",
+        "operationId": "resolve_ticker_api_market_tickers__ticker__get",
         "parameters": [
           {
             "in": "path",

@@ -104,6 +104,8 @@
                 "group": [
                   "@/features/gallery/**",
                   "**/features/gallery/**",
+                  "@/features/security/**",
+                  "**/features/security/**",
                   "@/features/spend/**",
                   "**/features/spend/**",
                   "../../**",
@@ -136,6 +138,8 @@
                 "group": [
                   "@/features/gallery/**",
                   "**/features/gallery/**",
+                  "@/features/security/**",
+                  "**/features/security/**",
                   "@/features/spend/**",
                   "**/features/spend/**",
                   "../../**"
@@ -166,6 +170,8 @@
                 "group": [
                   "@/features/factors/**",
                   "**/features/factors/**",
+                  "@/features/security/**",
+                  "**/features/security/**",
                   "@/features/spend/**",
                   "**/features/spend/**",
                   "../../**",
@@ -198,6 +204,74 @@
                 "group": [
                   "@/features/factors/**",
                   "**/features/factors/**",
+                  "@/features/security/**",
+                  "**/features/security/**",
+                  "@/features/spend/**",
+                  "**/features/spend/**",
+                  "../../**"
+                ],
+                "message": "A feature may not import another feature."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/features/security/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/charts/primitives/**"
+                ],
+                "message": "Chart primitives are private to kit/charts. Use a named chart wrapper."
+              },
+              {
+                "group": [
+                  "@/features/factors/**",
+                  "**/features/factors/**",
+                  "@/features/gallery/**",
+                  "**/features/gallery/**",
+                  "@/features/spend/**",
+                  "**/features/spend/**",
+                  "../../**",
+                  "@/app/**"
+                ],
+                "message": "A feature may import only kit and itself, not other features or the app shell."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/features/security/**/*.test.tsx",
+        "src/features/security/**/*.test.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/charts/primitives/**"
+                ],
+                "message": "Chart primitives are private to kit/charts. Use a named chart wrapper."
+              },
+              {
+                "group": [
+                  "@/features/factors/**",
+                  "**/features/factors/**",
+                  "@/features/gallery/**",
+                  "**/features/gallery/**",
                   "@/features/spend/**",
                   "**/features/spend/**",
                   "../../**"
@@ -230,6 +304,8 @@
                   "**/features/factors/**",
                   "@/features/gallery/**",
                   "**/features/gallery/**",
+                  "@/features/security/**",
+                  "**/features/security/**",
                   "../../**",
                   "@/app/**"
                 ],
@@ -262,6 +338,8 @@
                   "**/features/factors/**",
                   "@/features/gallery/**",
                   "**/features/gallery/**",
+                  "@/features/security/**",
+                  "**/features/security/**",
                   "../../**"
                 ],
                 "message": "A feature may not import another feature."
