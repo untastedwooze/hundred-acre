@@ -11,6 +11,7 @@ export default function Header() {
       <strong>hundred-acre</strong>
       <nav aria-label="Main">
         <Link to="/factors">Factor Exposures</Link>
+        <Link to="/gallery">Gallery</Link>
       </nav>
       <span aria-label="Total Spend">
         {total && (
