@@ -19,6 +19,7 @@ function Rolling({
       <TimeSeriesChart
         label={`${label} over time`}
         unit={unit}
+        linked
         series={[
           {
             id: label,

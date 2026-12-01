@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { DivergingChart, TimeSeriesChart } from '@/kit/charts'
+import { ChartGroup, DivergingChart, TimeSeriesChart } from '@/kit/charts'
 import { Table, type Column } from '@/kit/Table'
 import { DAY, START, wave } from './samples'
 
@@ -88,6 +88,33 @@ export const sections: GallerySection[] = [
           series={[wave('s', 'Holdings', 10, 4, 0, 20, { curve: 'step', tone: 'accent' })]}
         />
       </>
+    ),
+  },
+  {
+    id: 'linked',
+    title: 'Linked charts',
+    render: () => (
+      <ChartGroup>
+        <p>Charts in a ChartGroup that opt in with linked share their crosshair and time range.</p>
+        <TimeSeriesChart
+          label="Linked chart A"
+          unit="money"
+          linked
+          series={[wave('la', 'Alpha', 100, 20, 0), wave('lb', 'Beta', 120, 15, 1)]}
+        />
+        <TimeSeriesChart
+          label="Linked chart B"
+          unit="percent"
+          linked
+          zeroBaseline={false}
+          series={[wave('lg', 'Gain', 5, 2, 0, 40, { tone: 'gain', mark: 'area' })]}
+        />
+        <TimeSeriesChart
+          label="Unlinked chart"
+          unit="count"
+          series={[wave('ls', 'Holdings', 10, 4, 0, 40, { tone: 'accent' })]}
+        />
+      </ChartGroup>
     ),
   },
   {

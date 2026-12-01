@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { useChartGroup } from '../primitives/chartGroupContext'
 import { useZoomPan } from '../primitives/useZoomPan'
 import type { Range } from '../primitives/zoom'
 import { scaleLinear, scaleLog, scaleTime } from 'd3-scale'
@@ -54,6 +55,11 @@ export type TimeSeriesChartProps = {
   timeRange?: readonly [number, number] | null
   /** Fired by drag-select, wheel zoom, pan and pinch with the new range, and by double-click with null (reset). */
   onTimeRangeChange?: (range: readonly [number, number] | null) => void
+  /**
+   * Join the enclosing ChartGroup: share its crosshair and time range with the other linked charts.
+   * No effect outside a group; explicit crosshair / timeRange props take precedence.
+   */
+  linked?: boolean
 }
 
 const formatters: Record<Unit, (v: number) => string> = {
@@ -80,22 +86,25 @@ export default function TimeSeriesChart({
   onCrosshairChange,
   timeRange,
   onTimeRangeChange,
+  linked = false,
 }: TimeSeriesChartProps) {
+  const group = useChartGroup()
+  const g = linked ? group : null
   const { ref, width } = useContainerWidth()
   const svgRef = useRef<SVGSVGElement>(null)
   const touching = useRef(false)
   const [innerCrosshair, setInnerCrosshair] = useState<number | null>(null)
   const controlled = crosshair !== undefined
-  const cursor = controlled ? crosshair : innerCrosshair
+  const cursor = controlled ? crosshair : g ? g.crosshair : innerCrosshair
   const setCursor = (t: number | null) => {
-    if (!controlled) setInnerCrosshair(t)
+    if (!controlled) (g ? g.setCrosshair : setInnerCrosshair)(t)
     onCrosshairChange?.(t)
   }
   const [innerRange, setInnerRange] = useState<Range | null>(null)
   const rangeControlled = timeRange !== undefined
-  const zoom = rangeControlled ? timeRange : innerRange
+  const zoom = rangeControlled ? timeRange : g ? g.timeRange : innerRange
   const setZoom = (r: Range | null) => {
-    if (!rangeControlled) setInnerRange(r)
+    if (!rangeControlled) (g ? g.setTimeRange : setInnerRange)(r)
     onTimeRangeChange?.(r)
   }
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set())

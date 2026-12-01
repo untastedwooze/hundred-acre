@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { AppProviders } from "@/kit/testing";
 import { afterEach, expect, test, vi } from "vitest";
 import App from "@/app/App";
@@ -91,7 +91,17 @@ test("hovering a rolling chart shows a tooltip with that window's values", async
   search("AAA");
   const alpha = await screen.findByRole("img", { name: /^Alpha over time/ });
   fireEvent.mouseMove(alpha.parentElement!, { clientX: 1000, clientY: 10 });
-  expect((await screen.findByRole("tooltip")).textContent).toContain("0.03%");
+  expect(within(alpha.parentElement!).getByRole("tooltip").textContent).toContain("0.03%");
+});
+
+test("the rolling charts are linked: hovering one shows the crosshair on the others", async () => {
+  stub(() => exposures("ff6", FF6));
+  renderPage();
+  search("AAA");
+  const alpha = await screen.findByRole("img", { name: /^Alpha over time/ });
+  const rsq = await screen.findByRole("img", { name: /^R² over time/ });
+  fireEvent.mouseMove(alpha.parentElement!, { clientX: 1000, clientY: 10 });
+  expect(rsq.parentElement!.querySelector("[data-crosshair]")).not.toBeNull();
 });
 
 test("a coefficient chart's tooltip uses plain numbers", async () => {
@@ -100,7 +110,7 @@ test("a coefficient chart's tooltip uses plain numbers", async () => {
   search("AAA");
   const smb = await screen.findByRole("img", { name: /^SMB over time/ });
   fireEvent.mouseMove(smb.parentElement!, { clientX: 1000, clientY: 10 });
-  expect((await screen.findByRole("tooltip")).textContent).toContain("SMB: 2.00");
+  expect(within(smb.parentElement!).getByRole("tooltip").textContent).toContain("SMB: 2.00");
 });
 
 test("says so when the request fails", async () => {
