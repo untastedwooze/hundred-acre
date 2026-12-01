@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { AppProviders } from "@/kit/testing";
 import { afterEach, expect, test, vi } from "vitest";
 import App from "@/app/App";
+import { useLocation } from "react-router-dom";
 import FactorExposuresPage from "./FactorExposuresPage";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -155,6 +156,33 @@ test("no latest exposures chart when there are no exposures", async () => {
   search("NEW");
   await screen.findByText("None.");
   expect(screen.queryByRole("img", { name: /latest factor exposures/i })).toBeNull();
+});
+
+function LocationProbe() {
+  return <span data-testid="search">{useLocation().search}</span>;
+}
+
+test("/factors?ticker=AAA loads AAA's exposures on arrival", async () => {
+  const fetchMock = stub(() => exposures("ff6", FF6));
+  render(<AppProviders initialEntries={["/factors?ticker=AAA"]}><App /></AppProviders>);
+  expect(await screen.findByRole("img", { name: /^UMD over time/ })).toBeTruthy();
+  expect(fetchMock).toHaveBeenCalledWith("/api/market/factors/exposures?ticker=AAA&model=ff6");
+});
+
+test("entering a different Ticker updates the ticker query parameter", async () => {
+  const fetchMock = stub(() => exposures("ff6", FF6));
+  render(<AppProviders initialEntries={["/factors?ticker=AAA"]}><App /><LocationProbe /></AppProviders>);
+  await screen.findByRole("img", { name: /^UMD over time/ });
+  search("bbb");
+  await vi.waitFor(() => expect(screen.getByTestId("search").textContent).toBe("?ticker=BBB"));
+  expect(fetchMock).toHaveBeenCalledWith("/api/market/factors/exposures?ticker=BBB&model=ff6");
+});
+
+test("/factors with no parameter makes no exposures request", async () => {
+  const fetchMock = stub(() => exposures("ff6", FF6));
+  render(<AppProviders initialEntries={["/factors"]}><App /></AppProviders>);
+  await screen.findByRole("heading", { name: "Factor Exposures" });
+  expect(fetchMock.mock.calls.some(([u]) => String(u).startsWith("/api/market/factors/exposures"))).toBe(false);
 });
 
 test("is routed at /factors and linked from the Header", async () => {
