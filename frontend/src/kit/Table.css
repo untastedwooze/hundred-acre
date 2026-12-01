@@ -38,3 +38,18 @@
 .kit-table tfoot td {
   font-weight: 600;
 }
+.kit-table-scroll:focus-visible {
+  outline: 2px solid var(--tone-accent);
+}
+.kit-table td.kit-table-pinned {
+  z-index: 1;
+  background: var(--surface-bg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kit-table tbody tr:nth-child(even) td.kit-table-pinned {
+  background: var(--surface-raised);
+}
+.kit-table thead th.kit-table-pinned {
+  z-index: 2;
+}

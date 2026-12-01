@@ -66,6 +66,31 @@ test('pins footer rows below the sorted rows', () => {
   expect(names()).toEqual(['a', 'b', 'c', 'Total'])
 })
 
+test('its scroll region is keyboard-focusable and named after the table', () => {
+  render(<Table name="Demo" rows={rows} columns={columns} getRowId={(r) => r.name} />)
+  const region = screen.getByRole('group', { name: 'Demo' })
+  expect(region.getAttribute('tabindex')).toBe('0')
+  expect(region.contains(screen.getByRole('table', { name: 'Demo' }))).toBe(true)
+})
+
+test('pinned columns stay sticky at cumulative left offsets while others scroll', () => {
+  const wide = [
+    { ...columns[0], pinned: true, width: '6rem' },
+    { ...columns[1], pinned: true, width: '5rem' },
+    columns[2],
+  ]
+  render(<Table name="Demo" rows={rows} columns={wide} getRowId={(r) => r.name} />)
+  const header = (n: RegExp) => screen.getByRole('columnheader', { name: n })
+  expect(header(/name/i).style.position).toBe('sticky')
+  expect(header(/name/i).style.left).toBe('0px')
+  expect(header(/price/i).style.left).toBe('6rem')
+  expect(header(/share/i).style.position).toBe('')
+  const cells = within(screen.getAllByRole('row')[1]).getAllByRole('cell')
+  expect(cells[1].style.position).toBe('sticky')
+  expect(cells[1].style.left).toBe('6rem')
+  expect(cells[2].style.position).toBe('')
+})
+
 test('uses tokens only: sticky header, row density and stripes come from CSS variables', () => {
   const css = readFileSync('src/kit/Table.css', 'utf8')
   expect(css).toMatch(/position:\s*sticky/)
