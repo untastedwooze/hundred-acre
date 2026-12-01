@@ -43,7 +43,7 @@
 }
 .kit-table td.kit-table-pinned {
   z-index: 1;
-  background: var(--surface-base, var(--surface-raised));
+  background: var(--surface-bg);
   overflow: hidden;
   text-overflow: ellipsis;
 }
