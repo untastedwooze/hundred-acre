@@ -92,6 +92,11 @@ header {
   padding: var(--space-sm) var(--space-md);
 }
 
+header nav {
+  display: flex;
+  gap: var(--space-md);
+}
+
 main {
   padding-inline: var(--space-md);
   min-width: 0;

@@ -18,17 +18,41 @@ export function YAxis({ scale, margin, width, format }: { scale: ScaleLinear<num
   )
 }
 
+const DAY = 86_400_000
+const CHAR = 7 // approximate glyph width of the small numeric font
+
+/** One date format for the whole axis, chosen from the visible span, so ticks never mix styles. */
+function dateFormat(spanMs: number): (t: Date) => string {
+  const opts: Intl.DateTimeFormatOptions =
+    spanMs <= 2 * DAY
+      ? { hour: '2-digit', minute: '2-digit' }
+      : spanMs <= 540 * DAY
+        ? { month: 'short', day: '2-digit' }
+        : spanMs <= 3 * 365 * DAY
+          ? { month: 'short', year: 'numeric' }
+          : { year: 'numeric' }
+  return (t) => t.toLocaleString('en-US', opts)
+}
+
 export function XAxis({ scale, margin, height, width }: { scale: ScaleTime<number, number>; margin: Margin; height: number; width: number }) {
   const ticks = scale.ticks(Math.max(2, Math.floor(width / 120)))
-  const format = scale.tickFormat()
+  const [d0, d1] = scale.domain()
+  const format = dateFormat(+d1 - +d0)
   return (
     <g data-axis="x">
       <line x1={margin.left} x2={width - margin.right} y1={height - margin.bottom} y2={height - margin.bottom} stroke="var(--chart-axis)" />
-      {ticks.map((t) => (
-        <text key={+t} x={scale(t)} y={height - margin.bottom + 16} textAnchor="middle" {...label}>
-          {format(t)}
-        </text>
-      ))}
+      {ticks.map((t) => {
+        const text = format(t)
+        const x = scale(t)
+        const half = (text.length * CHAR) / 2
+        // Labels near an edge anchor inward instead of being clipped by it.
+        const anchor = x + half > width ? 'end' : x - half < 0 ? 'start' : 'middle'
+        return (
+          <text key={+t} x={x} y={height - margin.bottom + 16} textAnchor={anchor} {...label}>
+            {text}
+          </text>
+        )
+      })}
     </g>
   )
 }

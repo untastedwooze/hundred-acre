@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import SpendBadge from '@/kit/SpendBadge'
-import { AlphaChart, FactorExposureChart, RSquaredChart } from './RollingCharts'
+import { AlphaChart, FactorExposureChart, LatestExposuresChart, RSquaredChart } from './RollingCharts'
 
 type Beta = { factor: string; value: number; t: number }
 type Point = { window_end: string; alpha: number; r_squared: number; betas: Beta[] }
@@ -41,7 +41,8 @@ export default function FactorExposuresPage() {
   }
 
   const data = state.status === 'ok' ? state.data : null
-  const factors = data?.series[0]?.betas.map((b) => b.factor) ?? []
+  const latest = data?.series.at(-1)
+  const factors =data?.series[0]?.betas.map((b) => b.factor) ?? []
 
   return (
     <>
@@ -69,6 +70,7 @@ export default function FactorExposuresPage() {
         </p>
       )}
       {data && data.series.length === 0 && <p>{data.message}</p>}
+      {latest && <LatestExposuresChart windowEnd={latest.window_end} exposures={latest.betas.map((b) => ({ factor: b.factor, value: b.value }))} />}
       {data && data.series.length > 0 && (
         <section className="columns">
           {factors.map((f, i) => (

@@ -3,6 +3,7 @@ import { scaleLinear, scaleLog, scaleTime } from 'd3-scale'
 import { extent } from 'd3-array'
 import { formatBps, formatCount, formatDate, formatMoney, formatNumber, formatPercent } from '@/kit/formatters'
 import { XAxis, YAxis, type Margin } from '../primitives/axes'
+import { yAxisMargin } from '../primitives/yAxisMargin'
 import { AreaMark, LineMark, type Curve } from '../primitives/marks'
 import { nearestPoint } from '../primitives/nearest'
 import { Tooltip } from '../primitives/Tooltip'
@@ -54,7 +55,7 @@ const formatters: Record<Unit, (v: number) => string> = {
 }
 
 const HEIGHT = 240
-const MARGIN: Margin = { top: 16, right: 16, bottom: 28, left: 64 }
+const BASE_MARGIN: Margin = { top: 16, right: 16, bottom: 28, left: 64 }
 
 const colorOf = (s: TimeSeries, i: number) => (s.tone ? `var(--tone-${s.tone})` : `var(--series-${(i % 8) + 1})`)
 
@@ -90,19 +91,21 @@ export default function TimeSeriesChart({
   const [t0 = 0, t1 = 1] = timeRange ?? extent(allPoints, (p) => p.time)
   const [lo = 0, hi = 1] = extent(allPoints, (p) => p.value)
 
-  const x = scaleTime()
-    .domain([t0, t1 === t0 ? t0 + 1 : t1])
-    .range([MARGIN.left, width - MARGIN.right])
-  const plotBottom = HEIGHT - MARGIN.bottom
+  const plotBottom = HEIGHT - BASE_MARGIN.bottom
   const y = isLog
     ? scaleLog()
         .domain([lo, hi === lo ? lo * 10 : hi])
-        .range([plotBottom, MARGIN.top])
+        .range([plotBottom, BASE_MARGIN.top])
         .nice()
     : scaleLinear()
         .domain(zeroBaseline ? [Math.min(0, lo), Math.max(0, hi) || 1] : [lo, hi === lo ? lo + 1 : hi])
-        .range([plotBottom, MARGIN.top])
+        .range([plotBottom, BASE_MARGIN.top])
         .nice()
+  // The left margin grows with the widest value label so none is clipped.
+  const MARGIN: Margin = { ...BASE_MARGIN, left: yAxisMargin(y, format, BASE_MARGIN.left) }
+  const x = scaleTime()
+    .domain([t0, t1 === t0 ? t0 + 1 : t1])
+    .range([MARGIN.left, width - MARGIN.right])
   const baseline = isLog || !zeroBaseline ? plotBottom : y(0)
   // A single-moment chart sits mid-plot instead of on the left edge.
   const px = (t: number) => (t1 === t0 ? (MARGIN.left + width - MARGIN.right) / 2 : x(t))

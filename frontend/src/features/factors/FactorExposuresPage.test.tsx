@@ -117,6 +117,36 @@ test("shows the Spend badge for the factor-exposures surface", async () => {
   expect(fetchMock).toHaveBeenCalledWith("/api/spend/surfaces/factor-exposures");
 });
 
+test("shows the latest window's exposures as a diverging chart", async () => {
+  stub(() => exposures("ff6", FF6));
+  renderPage();
+  search("AAA");
+  const chart = await screen.findByRole("img", { name: /latest factor exposures/i });
+  expect(chart.querySelectorAll("[data-bar]")).toHaveLength(6);
+  expect(screen.getByText(/window ending 2026-09-30/i)).toBeTruthy();
+  expect(screen.getByText("+6.00")).toBeTruthy(); // UMD beta of the latest window
+});
+
+test("the latest exposures follow the model switch", async () => {
+  stub((url) => (url.includes("model=capm") ? exposures("capm", ["Mkt-RF"]) : exposures("ff6", FF6)));
+  renderPage();
+  search("AAA");
+  const chart = await screen.findByRole("img", { name: /latest factor exposures/i });
+  expect(chart.querySelectorAll("[data-bar]")).toHaveLength(6);
+  fireEvent.click(screen.getByRole("radio", { name: "CAPM" }));
+  await vi.waitFor(() =>
+    expect(screen.getByRole("img", { name: /latest factor exposures/i }).querySelectorAll("[data-bar]")).toHaveLength(1),
+  );
+});
+
+test("no latest exposures chart when there are no exposures", async () => {
+  stub(() => ({ ticker: "NEW", model: "ff6", vintage, attribution: ATTRIBUTION, series: [], empty_reason: "no_exposures", message: "None." }));
+  renderPage();
+  search("NEW");
+  await screen.findByText("None.");
+  expect(screen.queryByRole("img", { name: /latest factor exposures/i })).toBeNull();
+});
+
 test("is routed at /factors and linked from the Header", async () => {
   stub(() => exposures("ff6", FF6));
   render(<AppProviders initialEntries={["/factors"]}><App /></AppProviders>);
