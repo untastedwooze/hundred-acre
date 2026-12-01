@@ -60,8 +60,6 @@ a {
 td,
 th {
   padding-block: var(--row-density);
-  font-variant-numeric: tabular-nums;
-  font-family: var(--font-numeric);
 }
 
 code {
@@ -77,4 +75,14 @@ code {
 
 * {
   transition-duration: var(--motion-duration);
+}
+
+/* Numeric font token: tabular figures so numbers line up in columns. */
+td,
+th,
+time,
+.num,
+svg text {
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { formatDollars } from './format'
+import { formatMoney } from './formatters'
 
 type State =
   | { status: 'loading' }
@@ -33,7 +33,7 @@ export default function SpendBadge({ surface }: { surface: string }) {
   if (state.status === 'unknown') return <small>Unknown UI Surface: {surface}</small>
   return (
     <small>
-      <Link to={`/spend/features/${state.issue}`}>Built for {formatDollars(state.dollars)}</Link>
+      <Link to={`/spend/features/${state.issue}`}>Built for {formatMoney(state.dollars)}</Link>
     </small>
   )
 }

@@ -1,12 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { formatMoney } from '@/kit/formatters'
 
 type Total = { dollars: string; unpriced_messages: number }
 type State = { status: 'loading' } | { status: 'unavailable' } | { status: 'ok'; total: Total }
 
-function formatDollars(dollars: string): string {
-  return `$${Number(dollars).toFixed(2)}`
-}
 
 export default function Header() {
   const [state, setState] = useState<State>({ status: 'loading' })
@@ -28,7 +26,7 @@ export default function Header() {
         {state.status === 'ok' && (
           <>
             <Link to="/spend">
-              Spend to date: <span>{formatDollars(state.total.dollars)}</span>
+              Spend to date: <span>{formatMoney(state.total.dollars)}</span>
             </Link>
             {state.total.unpriced_messages > 0 && <em> ({state.total.unpriced_messages} unpriced)</em>}
           </>
