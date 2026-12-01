@@ -136,7 +136,8 @@ def _history_world(market_engine, lake):
         TickerRecord("PXD", "Pioneer", "CS", "stocks", "F2", active=False, delisted_date=d1),
         TickerRecord("XOM", "Exxon", "CS", "stocks", "F3"),
     ]
-    px = lambda t, c: BarData(t, c, c, c, c, 1.0, c, 1)
+    def px(t, c):
+        return BarData(t, c, c, c, c, 1.0, c, 1)
     s.grouped_daily_bars[d1] = [px("ATVI", 94.0), px("PXD", 250.0), px("XOM", 100.0)]
     s.grouped_daily_bars[d2] = [px("ATVI", 94.5), px("XOM", 101.0)]
     sync_reference(s, market_engine)
