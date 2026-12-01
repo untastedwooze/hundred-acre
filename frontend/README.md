@@ -38,3 +38,19 @@ See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rule
 - `npm run e2e` runs the snapshot tests (builds and previews the app; first run needs `npx playwright install chromium`).
 - `npm run e2e:update` regenerates the baselines after an intended theme or primitive change. Commit the changed PNGs.
 - CI (`visual` job) fails on any unapproved diff and uploads the diffs as an artifact. Baselines are rendered on Linux; regenerate them on Linux (or in CI) to avoid font differences.
+
+## Bundle budgets
+
+Each Feature's routes are lazy-loaded (`React.lazy` in `src/app/App.tsx`), so a page downloads only the shell plus its own feature chunk.
+After `npm run build`, `npm run budgets` gzips every JS chunk and checks groups against `bundle-budgets.json`: `shell` (entry chunk plus its static imports, i.e. shell and kit) and one group per feature (its chunks beyond the shell). CI runs it after the build. A failure names the heaviest npm packages (or `app: src/<dir>`) in the over-budget group, from per-module sizes in `dist/bundle-stats.json`. A feature with no budget also fails: add one.
+
+Budgets are measured baseline plus 10% headroom, rounded up to the next 1000 bytes (JS only, gzip, 2026-12-01):
+
+| group   | baseline (B) | budget (B) |
+| ------- | -----------: | ---------: |
+| shell   |       95,519 |    106,000 |
+| factors |       27,656 |     31,000 |
+| gallery |       52,315 |     58,000 |
+| spend   |       53,745 |     60,000 |
+
+Feature figures include the lazy kit chunks (charts, table) they pull in, so shared kit code counts toward each feature using it. To raise a budget deliberately, re-measure with `npm run budgets -- --json` and edit the file in the same PR.

@@ -26,9 +26,31 @@ function themeNoFlash(): Plugin {
   }
 }
 
+/** Emits dist/bundle-stats.json (chunk graph and per-module rendered sizes) for scripts/bundleBudget.mjs. */
+function bundleStats(): Plugin {
+  return {
+    name: 'bundle-stats',
+    apply: 'build',
+    generateBundle(_, bundle) {
+      const chunks = Object.values(bundle)
+        .filter((o) => o.type === 'chunk')
+        .map((c) => ({
+          fileName: c.fileName,
+          isEntry: c.isEntry,
+          isDynamicEntry: c.isDynamicEntry,
+          facadeModuleId: c.facadeModuleId,
+          imports: c.imports,
+          dynamicImports: c.dynamicImports,
+          modules: Object.fromEntries(Object.entries(c.modules).map(([id, m]) => [id, m.renderedLength])),
+        }))
+      this.emitFile({ type: 'asset', fileName: 'bundle-stats.json', source: JSON.stringify(chunks) })
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [validateThemes(), themeNoFlash(), react(), babel({ presets: [reactCompilerPreset()] })],
+  plugins: [validateThemes(), themeNoFlash(), bundleStats(), react(), babel({ presets: [reactCompilerPreset()] })],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
