@@ -72,3 +72,30 @@ test('zooming out never leaves the data', async ({ page }) => {
   await page.mouse.wheel(0, 2000)
   expect(await range(chart)).toEqual(full)
 })
+
+test('zoomed in, lines and areas run to both plot edges and are clipped there', async ({ page }) => {
+  const svg = page.getByRole('img', { name: 'Sample tones with markers' })
+  await svg.scrollIntoViewIfNeeded()
+  const box = (await svg.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + 100)
+  await page.mouse.wheel(0, -400)
+  await expect.poll(async () => Number(await svg.locator('xpath=..').getAttribute('data-range-from'))).toBeGreaterThan(0)
+  const r = await svg.evaluate((el) => {
+    // SVG user coordinates: the clip rect's attributes against each mark's unclipped geometry.
+    const rect = el.querySelector('clipPath rect')!
+    const left = Number(rect.getAttribute('x'))
+    const group = el.querySelector('[data-plot-clip]')!
+    const marks = [...group.querySelectorAll('[data-mark]')].map((m) => (m as unknown as { getBBox(): { x: number; width: number } }).getBBox())
+    return {
+      clip: { left, right: left + Number(rect.getAttribute('width')) },
+      clipped: group.getAttribute('clip-path') === `url(#${rect.parentElement!.id})`,
+      marks: marks.map((b) => ({ left: b.x, right: b.x + b.width })),
+    }
+  })
+  expect(r.clipped).toBe(true)
+  expect(r.marks.length).toBeGreaterThan(0)
+  for (const m of r.marks) {
+    expect(m.left).toBeLessThanOrEqual(r.clip.left)
+    expect(m.right).toBeGreaterThanOrEqual(r.clip.right)
+  }
+})

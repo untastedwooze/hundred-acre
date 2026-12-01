@@ -9,7 +9,10 @@ type Pt = { x: number; y: number }
 export type CanvasLayer = { id: string; points: Pt[]; color: string; mark: 'line' | 'area'; curve: Curve }
 
 /** Draws dense series' marks on a canvas laid under the SVG frame. Colours must be real values (canvas cannot read CSS vars). */
-export function CanvasMarks({ layers, width, height, baseline }: { layers: CanvasLayer[]; width: number; height: number; baseline: number }) {
+type Rect = { x: number; y: number; width: number; height: number }
+
+/** Marks are clipped to `clip` (the plot area), since series are drawn one point past each edge of the range. */
+export function CanvasMarks({ layers, width, height, baseline, clip }: { layers: CanvasLayer[]; width: number; height: number; baseline: number; clip: Rect }) {
   const ref = useRef<HTMLCanvasElement>(null)
   // Layout effect: the bitmap is redrawn in the same commit that resizes the canvas, so it is never painted stale.
   useLayoutEffect(() => {
@@ -21,6 +24,10 @@ export function CanvasMarks({ layers, width, height, baseline }: { layers: Canva
     canvas.height = Math.round(height * dpr)
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     ctx.clearRect(0, 0, width, height)
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(clip.x, clip.y, clip.width, clip.height)
+    ctx.clip()
     for (const l of layers) {
       const curve = l.curve === 'step' ? curveStepAfter : curveLinear
       if (l.mark === 'area') {
@@ -38,6 +45,7 @@ export function CanvasMarks({ layers, width, height, baseline }: { layers: Canva
       ctx.strokeStyle = l.color
       ctx.stroke()
     }
-  }, [layers, width, height, baseline])
+    ctx.restore()
+  }, [layers, width, height, baseline, clip.x, clip.y, clip.width, clip.height])
   return <canvas ref={ref} aria-hidden style={{ position: 'absolute', top: 0, left: 0, width, height, pointerEvents: 'none' }} data-canvas-marks />
 }
