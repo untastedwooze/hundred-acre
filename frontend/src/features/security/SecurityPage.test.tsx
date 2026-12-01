@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import App from "@/app/App";
 import { AppProviders } from "@/kit/testing";
@@ -42,6 +42,13 @@ test("an inactive Security is labelled Delisted", async () => {
   stub({ status: 200, body: { ...detail, active: false } });
   renderAt("/securities/7");
   expect(await screen.findByText(/delisted/i)).toBeTruthy();
+});
+
+test("links to the Security's Factor Exposures by its current Ticker", async () => {
+  stub({ status: 200, body: detail });
+  renderAt("/securities/7");
+  const link = within(await screen.findByRole("heading", { name: /META/ }).then((h) => h.parentElement!)).getByRole("link", { name: /factor exposures/i });
+  expect(link.getAttribute("href")).toBe("/factors?ticker=META");
 });
 
 test("an unknown id is a plain not-found page", async () => {

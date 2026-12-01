@@ -75,6 +75,7 @@ export default function SecurityPage() {
               </section>
             ) : null}
             {s.delisting ? <Delisting d={s.delisting} /> : null}
+            {s.ticker ? <Link to={`/factors?ticker=${encodeURIComponent(s.ticker)}`}>Factor Exposures</Link> : null}
           </header>
         )}
       </QueryStatus>
