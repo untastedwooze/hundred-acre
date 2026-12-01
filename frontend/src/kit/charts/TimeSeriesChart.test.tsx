@@ -55,3 +55,33 @@ test('log scale drops non-positive values', () => {
   )
   expect(container.querySelector('[data-series="z"] path')?.getAttribute('d')?.match(/L/g)).toHaveLength(1)
 })
+
+test('multi-series charts show a legend entry per series; single-series charts do not', () => {
+  const { rerender } = render(<TimeSeriesChart label="Test" unit="count" series={series} />)
+  const group = screen.getByRole('group', { name: 'Test legend' })
+  expect(group.querySelectorAll('button')).toHaveLength(2)
+  expect(screen.getByRole('button', { name: 'Alpha' }).getAttribute('aria-pressed')).toBe('true')
+  rerender(<TimeSeriesChart label="Test" unit="count" series={[series[0]]} />)
+  expect(screen.queryByRole('group', { name: 'Test legend' })).toBeNull()
+})
+
+test('clicking a legend entry hides that series and rescales the axis', () => {
+  const { container } = render(<TimeSeriesChart label="Test" unit="count" series={series} crosshair={DAY} />)
+  const ticks = () => [...container.querySelectorAll('svg text')].map((t) => t.textContent)
+  expect(ticks()).toContain('20')
+  fireEvent.click(screen.getByRole('button', { name: 'Alpha' }))
+  expect(container.querySelector('[data-series="a"]')).toBeNull()
+  expect(container.querySelector('[data-series="b"]')).not.toBeNull()
+  expect(ticks()).not.toContain('20')
+  expect(screen.getByRole('tooltip').textContent).not.toContain('Alpha')
+  expect(screen.getByRole('button', { name: 'Alpha' }).getAttribute('aria-pressed')).toBe('false')
+  fireEvent.click(screen.getByRole('button', { name: 'Alpha' }))
+  expect(container.querySelector('[data-series="a"]')).not.toBeNull()
+})
+
+test('the last visible series cannot be hidden', () => {
+  render(<TimeSeriesChart label="Test" unit="count" series={series} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Alpha' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Beta' }))
+  expect(screen.getByRole('button', { name: 'Beta' }).getAttribute('aria-pressed')).toBe('true')
+})
