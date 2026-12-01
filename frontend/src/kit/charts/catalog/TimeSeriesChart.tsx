@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { useZoomPan } from '../primitives/useZoomPan'
+import type { Range } from '../primitives/zoom'
 import { scaleLinear, scaleLog, scaleTime } from 'd3-scale'
 import { extent } from 'd3-array'
 import { formatBps, formatCount, formatDate, formatMoney, formatNumber, formatPercent } from '@/kit/formatters'
@@ -41,8 +43,13 @@ export type TimeSeriesChartProps = {
   /** Crosshair time (epoch ms), or null for none. Controlled when given; pair with onCrosshairChange. */
   crosshair?: number | null
   onCrosshairChange?: (time: number | null) => void
-  /** Visible time range [from, to] in epoch ms. Defaults to the extent of the data. */
-  timeRange?: readonly [number, number]
+  /**
+   * Visible time range [from, to] in epoch ms. Controlled when given (null shows the whole extent of the
+   * data); pair with onTimeRangeChange. Left out, the chart keeps its own zoom state.
+   */
+  timeRange?: readonly [number, number] | null
+  /** Fired by drag-select, wheel zoom, pan and pinch with the new range, and by double-click with null (reset). */
+  onTimeRangeChange?: (range: readonly [number, number] | null) => void
 }
 
 const formatters: Record<Unit, (v: number) => string> = {
@@ -68,6 +75,7 @@ export default function TimeSeriesChart({
   crosshair,
   onCrosshairChange,
   timeRange,
+  onTimeRangeChange,
 }: TimeSeriesChartProps) {
   const { ref, width } = useContainerWidth()
   const [innerCrosshair, setInnerCrosshair] = useState<number | null>(null)
@@ -77,17 +85,29 @@ export default function TimeSeriesChart({
     if (!controlled) setInnerCrosshair(t)
     onCrosshairChange?.(t)
   }
+  const [innerRange, setInnerRange] = useState<Range | null>(null)
+  const rangeControlled = timeRange !== undefined
+  const zoom = rangeControlled ? timeRange : innerRange
+  const setZoom = (r: Range | null) => {
+    if (!rangeControlled) setInnerRange(r)
+    onTimeRangeChange?.(r)
+  }
   const format = formatters[unit]
   const isLog = scale === 'log'
 
-  const [from, to] = timeRange ?? [-Infinity, Infinity]
+  const [dataMin = 0, dataMax = 1] = extent(
+    series.flatMap((s) => s.points),
+    (p) => p.time,
+  )
+  const full: Range = [dataMin, dataMax]
+  const [from, to] = zoom ?? [-Infinity, Infinity]
   const visible = series.map((s) => ({
     ...s,
     points: s.points.filter((p) => p.time >= from && p.time <= to && (!isLog || p.value > 0)),
   }))
 
   const allPoints = visible.flatMap((s) => s.points)
-  const [t0 = 0, t1 = 1] = timeRange ?? extent(allPoints, (p) => p.time)
+  const [t0 = 0, t1 = 1] = zoom ?? extent(allPoints, (p) => p.time)
   const [lo = 0, hi = 1] = extent(allPoints, (p) => p.value)
 
   const x = scaleTime()
@@ -110,6 +130,15 @@ export default function TimeSeriesChart({
   const times = [...new Set(allPoints.map((p) => p.time))].sort((a, b) => a - b).map((time) => ({ time }))
   const snapped = cursor === null ? undefined : nearestPoint(times, cursor)
 
+  const { selection, handlers } = useZoomPan(ref, {
+    plotLeft: MARGIN.left,
+    plotWidth: Math.max(1, width - MARGIN.left - MARGIN.right),
+    range: zoom ?? full,
+    full,
+    invert: (px) => x.invert(px).getTime(),
+    onChange: setZoom,
+  })
+
   function onMove(e: React.MouseEvent<HTMLDivElement>) {
     const box = e.currentTarget.getBoundingClientRect()
     const t = t1 === t0 ? t0 : x.invert(e.clientX - box.left).getTime()
@@ -126,7 +155,24 @@ export default function TimeSeriesChart({
         })
 
   return (
-    <div ref={ref} style={{ position: 'relative', width: '100%' }} onMouseMove={onMove} onMouseLeave={() => setCursor(null)}>
+    <div
+      ref={ref}
+      data-range-from={t0}
+      data-range-to={t1}
+      // Vertical swipes still scroll the page; horizontal ones pan the chart.
+      style={{ position: 'relative', width: '100%', touchAction: 'pan-y', userSelect: 'none' }}
+      onMouseDown={handlers.onMouseDown}
+      onMouseMove={(e) => {
+        handlers.onMouseMove(e)
+        onMove(e)
+      }}
+      onMouseUp={handlers.onMouseUp}
+      onDoubleClick={handlers.onDoubleClick}
+      onMouseLeave={() => {
+        handlers.onMouseLeave()
+        setCursor(null)
+      }}
+    >
       <svg role="img" aria-label={label} width={width} height={HEIGHT} viewBox={`0 0 ${width} ${HEIGHT}`} style={{ display: 'block' }}>
         <YAxis scale={y} margin={MARGIN} width={width} format={format} />
         <XAxis scale={x} margin={MARGIN} height={HEIGHT} width={width} />
@@ -151,6 +197,9 @@ export default function TimeSeriesChart({
             </g>
           )
         })}
+        {selection && (
+          <rect data-selection x={selection.from} y={MARGIN.top} width={selection.to - selection.from} height={plotBottom - MARGIN.top} fill="var(--chart-crosshair)" opacity={0.2} />
+        )}
         {snapped && (
           <g data-crosshair>
             <line x1={px(snapped.time)} x2={px(snapped.time)} y1={MARGIN.top} y2={plotBottom} stroke="var(--chart-crosshair)" />

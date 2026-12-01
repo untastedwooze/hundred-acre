@@ -55,3 +55,15 @@ test('log scale drops non-positive values', () => {
   )
   expect(container.querySelector('[data-series="z"] path')?.getAttribute('d')?.match(/L/g)).toHaveLength(1)
 })
+
+test('double-click asks a controlled chart to reset its time range', () => {
+  const onTimeRangeChange = vi.fn()
+  const { container } = render(
+    <TimeSeriesChart label="Test" unit="count" series={series} timeRange={[0, DAY]} onTimeRangeChange={onTimeRangeChange} />,
+  )
+  expect(container.firstElementChild!.getAttribute('data-range-to')).toBe(String(DAY))
+  fireEvent.doubleClick(container.firstElementChild!)
+  expect(onTimeRangeChange).toHaveBeenCalledWith(null)
+  // Controlled: the chart does not change its own range.
+  expect(container.firstElementChild!.getAttribute('data-range-to')).toBe(String(DAY))
+})
