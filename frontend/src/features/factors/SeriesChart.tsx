@@ -23,14 +23,14 @@ export default function SeriesChart({ label, unit, points }: { label: string; un
   return (
     <figure style={{ margin: 0, display: 'inline-block' }}>
       <svg role="img" aria-label={`${label} over time`} viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', maxWidth: W, height: 'auto' }}>
-        <line x1={PAD.left} x2={W - PAD.right} y1={y(0)} y2={y(0)} stroke="var(--border)" />
-        <text x={PAD.left - 6} y={y(hi)} textAnchor="end" dominantBaseline="middle" fill="var(--text)" fontSize="11">{fmt(hi)}</text>
-        <text x={PAD.left - 6} y={y(lo)} textAnchor="end" dominantBaseline="middle" fill="var(--text)" fontSize="11">{fmt(lo)}</text>
-        <text x={PAD.left} y={H - 6} fill="var(--text)" fontSize="11">{points[0].date}</text>
-        <text x={W - PAD.right} y={H - 6} textAnchor="end" fill="var(--text)" fontSize="11">{points[points.length - 1].date}</text>
-        <path d={path} fill="none" stroke="var(--accent)" strokeWidth="2" />
+        <line x1={PAD.left} x2={W - PAD.right} y1={y(0)} y2={y(0)} stroke="var(--chart-grid)" />
+        <text x={PAD.left - 6} y={y(hi)} textAnchor="end" dominantBaseline="middle" fill="var(--chart-axis-label)" style={{ fontSize: "var(--font-size-sm)" }}>{fmt(hi)}</text>
+        <text x={PAD.left - 6} y={y(lo)} textAnchor="end" dominantBaseline="middle" fill="var(--chart-axis-label)" style={{ fontSize: "var(--font-size-sm)" }}>{fmt(lo)}</text>
+        <text x={PAD.left} y={H - 6} fill="var(--chart-axis-label)" style={{ fontSize: "var(--font-size-sm)" }}>{points[0].date}</text>
+        <text x={W - PAD.right} y={H - 6} textAnchor="end" fill="var(--chart-axis-label)" style={{ fontSize: "var(--font-size-sm)" }}>{points[points.length - 1].date}</text>
+        <path d={path} fill="none" stroke="var(--tone-accent)" strokeWidth="2" />
         {points.map((p, i) => (
-          <circle key={p.date} cx={x(times[i])} cy={y(p.value)} r="2.5" fill="var(--accent)">
+          <circle key={p.date} cx={x(times[i])} cy={y(p.value)} r="2.5" fill="var(--tone-accent)">
             <title>{`${p.date}: ${fmt(p.value)}`}</title>
           </circle>
         ))}

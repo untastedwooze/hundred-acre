@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useFeatures, useReattribute, useSessions } from './queries'
-import { formatDollars, formatLocal } from '@/kit/format'
+import { formatMoney, formatDate } from '@/kit/formatters'
 import QueryStatus from '@/kit/QueryStatus'
 
 /** Sessions with their Attribution, a needs-review filter, and a re-attribute control per row. */
@@ -49,9 +49,9 @@ export default function SessionAttributions() {
                   <tr key={s.session_id}>
                     <td>{s.session_id}</td>
                     <td>
-                      <time dateTime={s.last_seen}>{formatLocal(s.last_seen)}</time>
+                      <time dateTime={s.last_seen}>{formatDate(s.last_seen)}</time>
                     </td>
-                    <td>{formatDollars(s.dollars)}</td>
+                    <td>{formatMoney(s.dollars)}</td>
                     <td>
                       {s.target_issue === null ? 'Overhead' : `#${s.target_issue} ${s.target_title}`}
                       {s.low_confidence && <strong> (needs review)</strong>}

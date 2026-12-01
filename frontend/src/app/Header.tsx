@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useSpendTotal } from '@/features/spend/queries'
-import { formatDollars } from '@/kit/format'
+import { formatMoney } from '@/kit/formatters'
 
 export default function Header() {
   const { data: total, isError } = useSpendTotal()
@@ -15,7 +15,7 @@ export default function Header() {
         {total && (
           <>
             <Link to="/spend">
-              Spend to date: <span>{formatDollars(total.dollars)}</span>
+              Spend to date: <span>{formatMoney(total.dollars)}</span>
             </Link>
             {total.unpriced_messages > 0 && <em> ({total.unpriced_messages} unpriced)</em>}
           </>

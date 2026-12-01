@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { ApiError } from './api/client'
 import { useSurfaceSpend } from './api/surface'
-import { formatDollars } from './format'
+import { formatMoney } from './formatters'
 
 /**
  * "Built for $X" badge for a UI Surface. `surface` is the name declared by a `ui-surface: <name>` line
@@ -16,7 +16,7 @@ export default function SpendBadge({ surface }: { surface: string }) {
   if (error || !data?.github_available || !data.feature) return <small>Spend unavailable</small>
   return (
     <small>
-      <Link to={`/spend/features/${data.feature.issue}`}>Built for {formatDollars(data.feature.dollars)}</Link>
+      <Link to={`/spend/features/${data.feature.issue}`}>Built for {formatMoney(data.feature.dollars)}</Link>
     </small>
   )
 }

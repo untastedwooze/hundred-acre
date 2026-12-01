@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useFeatures } from './queries'
-import { formatDollars } from '@/kit/format'
+import { formatMoney } from '@/kit/formatters'
 import QueryStatus from '@/kit/QueryStatus'
 
 export default function FeatureTable() {
@@ -14,7 +14,7 @@ export default function FeatureTable() {
         if (!report.github_available && report.features.length === 0) {
           return (
             <p>
-              Feature breakdown unavailable: GitHub is unreachable ({formatDollars(report.unresolved_dollars)} of Spend is
+              Feature breakdown unavailable: GitHub is unreachable ({formatMoney(report.unresolved_dollars)} of Spend is
               waiting to be attributed).
             </p>
           )
@@ -25,7 +25,7 @@ export default function FeatureTable() {
           <section>
             {!report.github_available && (
               <p>
-                Feature breakdown incomplete: GitHub is unreachable ({formatDollars(report.unresolved_dollars)} of Spend is
+                Feature breakdown incomplete: GitHub is unreachable ({formatMoney(report.unresolved_dollars)} of Spend is
                 waiting to be attributed).
               </p>
             )}
@@ -49,9 +49,9 @@ export default function FeatureTable() {
                       <Link to={`/spend/features/${f.issue}`}>{`#${f.issue} ${f.title}`}</Link>
                     </td>
                     <td>{f.state}</td>
-                    <td>{formatDollars(f.dollars)}</td>
-                    <td>{formatDollars(f.build_dollars)}</td>
-                    <td>{formatDollars(f.maintenance_dollars)}</td>
+                    <td>{formatMoney(f.dollars)}</td>
+                    <td>{formatMoney(f.build_dollars)}</td>
+                    <td>{formatMoney(f.maintenance_dollars)}</td>
                   </tr>
                 ))}
                 {report.unpriced_messages > 0 && (
@@ -66,7 +66,7 @@ export default function FeatureTable() {
                 <tr>
                   <td>Overhead</td>
                   <td></td>
-                  <td>{formatDollars(report.overhead_dollars)}</td>
+                  <td>{formatMoney(report.overhead_dollars)}</td>
                   <td></td>
                   <td></td>
                 </tr>

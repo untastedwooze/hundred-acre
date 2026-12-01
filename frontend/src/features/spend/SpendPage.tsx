@@ -3,7 +3,7 @@ import SessionAttributions from './SessionAttributions'
 import CoverageNote from './CoverageNote'
 import CumulativeSpendChart, { type FeatureMarker } from './CumulativeSpendChart'
 import { useFeatures, useSpendSeries } from './queries'
-import { formatDollars, formatLocal } from '@/kit/format'
+import { formatMoney, formatDate } from '@/kit/formatters'
 import QueryStatus from '@/kit/QueryStatus'
 import SpendBadge from '@/kit/SpendBadge'
 
@@ -27,12 +27,12 @@ function CumulativeSection() {
           ) : (
             <>
               <p>
-                <strong>{formatDollars(last.dollars)}</strong>
+                <strong>{formatMoney(last.dollars)}</strong>
               </p>
               <CumulativeSpendChart points={points} markers={markers} />
               <p>
-                <time dateTime={first.timestamp}>{formatLocal(first.timestamp)}</time> to{' '}
-                <time dateTime={last.timestamp}>{formatLocal(last.timestamp)}</time>
+                <time dateTime={first.timestamp}>{formatDate(first.timestamp)}</time> to{' '}
+                <time dateTime={last.timestamp}>{formatDate(last.timestamp)}</time>
               </p>
             </>
           )}
