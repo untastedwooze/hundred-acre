@@ -16,5 +16,7 @@ export function noFlashScript(): string {
     `try{c=localStorage.getItem(${JSON.stringify(CHOICE_KEY)})}catch(e){}` +
     `var m=matchMedia('(prefers-color-scheme: dark)').matches;` +
     `var t=T[c]||T[F[m?'dark':'light']],s=document.documentElement.style;` +
-    `for(var k in t.vars)s.setProperty(k,t.vars[k]);s.colorScheme=t.scheme}catch(e){}})()`
+    `for(var k in t.vars)s.setProperty(k,t.vars[k]);` +
+    `if(matchMedia('(prefers-reduced-motion: reduce)').matches)s.setProperty('--motion-duration','0ms');` +
+    `s.colorScheme=t.scheme}catch(e){}})()`
 }

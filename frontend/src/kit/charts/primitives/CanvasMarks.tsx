@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import { area, curveLinear, curveStepAfter, line } from 'd3-shape'
+import { getActiveTheme } from '@/kit/theme'
+import { chartGeometry as geo } from './geometry'
 import type { Curve } from './marks'
 
 type Pt = { x: number; y: number }
@@ -24,14 +26,14 @@ export function CanvasMarks({ layers, width, height, baseline }: { layers: Canva
       if (l.mark === 'area') {
         ctx.beginPath()
         area<Pt>().x((p) => p.x).y0(baseline).y1((p) => p.y).curve(curve).context(ctx)(l.points)
-        ctx.globalAlpha = 0.15
+        ctx.globalAlpha = Number(getActiveTheme().opacity.area)
         ctx.fillStyle = l.color
         ctx.fill()
         ctx.globalAlpha = 1
       }
       ctx.beginPath()
       line<Pt>().x((p) => p.x).y((p) => p.y).curve(curve).context(ctx)(l.points)
-      ctx.lineWidth = 2
+      ctx.lineWidth = geo.lineWidth
       ctx.lineJoin = 'round'
       ctx.strokeStyle = l.color
       ctx.stroke()

@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { TimeSeriesChart } from '@/kit/charts'
+import { setCanvasThresholdForTests } from './canvasThreshold'
 import { installTheme, setThemeChoice, themes } from '@/kit/theme'
 
 type Call = { fn: string; strokeStyle: unknown; fillStyle: unknown }
@@ -18,7 +19,10 @@ beforeEach(() => {
   })
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as unknown as CanvasRenderingContext2D)
 })
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  vi.restoreAllMocks()
+  setCanvasThresholdForTests(null)
+})
 
 const DAY = 86_400_000
 const dense = (n: number, id = 'd') => ({
@@ -30,17 +34,18 @@ const dense = (n: number, id = 'd') => ({
 const light = themes.find((t) => t.id === 'light')!
 const dark = themes.find((t) => t.id === 'dark')!
 
-test('a series above the threshold is drawn on canvas, below it on SVG', () => {
-  const { container } = render(<TimeSeriesChart label="T" unit="count" series={[dense(50, 'small'), dense(6000, 'big')]} />)
-  expect(container.querySelector('[data-series="small"] path[data-mark="line"]')).not.toBeNull()
-  expect(container.querySelector('[data-series="big"] path[data-mark="line"]')).toBeNull()
+test('past the kit threshold in total visible points, the series are drawn on canvas', () => {
+  const { container } = render(<TimeSeriesChart label="T" unit="count" series={[dense(1500, 'a'), dense(1500, 'b')]} />)
+  expect(container.querySelector('path[data-mark="line"]')).toBeNull()
   expect(container.querySelectorAll('canvas')).toHaveLength(1)
   expect(calls.some((c) => c.fn === 'stroke')).toBe(true)
 })
 
-test('the threshold is adjustable', () => {
-  const { container } = render(<TimeSeriesChart label="T" unit="count" series={[dense(50)]} canvasThreshold={10} />)
-  expect(container.querySelector('canvas')).not.toBeNull()
+test('hiding a series drops the total back under the threshold and returns to SVG', () => {
+  const { container } = render(<TimeSeriesChart label="T" unit="count" series={[dense(1500, 'a'), dense(1500, 'b')]} />)
+  fireEvent.click(screen.getAllByRole('button', { name: 'Dense' })[1])
+  expect(container.querySelector('canvas')).toBeNull()
+  expect(container.querySelector('[data-series="a"] path[data-mark="line"]')).not.toBeNull()
 })
 
 test('no canvas is added when every series is below the threshold', () => {
@@ -49,7 +54,8 @@ test('no canvas is added when every series is below the threshold', () => {
 })
 
 test('canvas marks use theme values and redraw when the theme switches', () => {
-  render(<TimeSeriesChart label="T" unit="count" series={[dense(3000)]} canvasThreshold={100} />)
+  setCanvasThresholdForTests(100)
+  render(<TimeSeriesChart label="T" unit="count" series={[dense(3000)]} />)
   const strokes = () => calls.filter((c) => c.fn === 'stroke').map((c) => c.strokeStyle)
   expect(strokes().at(-1)).toBe(light.tone.gain)
   act(() => setThemeChoice('dark'))
@@ -57,7 +63,8 @@ test('canvas marks use theme values and redraw when the theme switches', () => {
 })
 
 test('tooltip and crosshair behave the same with canvas marks', () => {
-  const { container } = render(<TimeSeriesChart label="T" unit="money" series={[dense(3000)]} canvasThreshold={100} />)
+  setCanvasThresholdForTests(100)
+  const { container } = render(<TimeSeriesChart label="T" unit="money" series={[dense(3000)]} />)
   fireEvent.mouseMove(container.firstElementChild!, { clientX: 0 })
   expect(screen.getByRole('tooltip').textContent).toContain('Dense: $10.00')
   expect(container.querySelectorAll('[data-crosshair] circle')).toHaveLength(1)

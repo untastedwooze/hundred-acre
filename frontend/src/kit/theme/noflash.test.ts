@@ -27,3 +27,12 @@ it('falls back to the OS scheme without a stored choice', () => {
   run()
   expect(bg()).toBe(light.surface.bg)
 })
+
+it('zeroes the motion duration before first paint under reduced motion', () => {
+  window.matchMedia = ((q: string) => ({ matches: q.includes('reduce') })) as typeof window.matchMedia
+  run()
+  expect(document.documentElement.style.getPropertyValue('--motion-duration')).toBe('0ms')
+  window.matchMedia = ((q: string) => ({ matches: false, media: q })) as typeof window.matchMedia
+  run()
+  expect(document.documentElement.style.getPropertyValue('--motion-duration')).toBe(light.motionDuration)
+})

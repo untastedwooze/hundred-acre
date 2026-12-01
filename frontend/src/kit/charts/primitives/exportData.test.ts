@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { seriesToCsv } from './exportData'
+import { divergingToCsv, seriesToCsv } from './exportData'
 
 const DAY = 86_400_000
 const series = [
@@ -27,4 +27,10 @@ test('CSV holds only the points inside the time range', () => {
 
 test('CSV of no series is just the header', () => {
   expect(seriesToCsv([], 'count')).toBe('Time\r\n')
+})
+
+test('diverging CSV has a Label and Value column, values formatted by unit and quoted when needed', () => {
+  expect(divergingToCsv([{ id: 'a', label: 'Mkt, RF', value: 1.5 }, { id: 'b', label: 'HML', value: -0.25 }], 'number')).toBe(
+    ['Label,Value', '"Mkt, RF",1.50', 'HML,−0.25', ''].join('\r\n'),
+  )
 })

@@ -1,16 +1,18 @@
+import { chartGeometry as geo } from './geometry'
+
 export type TooltipRow = { key: string; label: string; color: string; value: string }
 
 /** HTML tooltip anchored at a pixel x inside a relatively positioned container. */
-export function Tooltip({ x, containerWidth, heading, rows }: { x: number; containerWidth: number; heading: string; rows: TooltipRow[] }) {
+export function Tooltip({ x, top = geo.tooltip.top, containerWidth, heading, rows }: { x: number; top?: number; containerWidth: number; heading: string; rows: TooltipRow[] }) {
   const flip = x > containerWidth / 2
   return (
     <div
       role="tooltip"
       style={{
         position: 'absolute',
-        top: 8,
-        left: flip ? undefined : x + 12,
-        right: flip ? containerWidth - x + 12 : undefined,
+        top,
+        left: flip ? undefined : x + geo.tooltip.gap,
+        right: flip ? containerWidth - x + geo.tooltip.gap : undefined,
         pointerEvents: 'none',
         background: 'var(--chart-tooltip-bg)',
         color: 'var(--chart-tooltip-text)',

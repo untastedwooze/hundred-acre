@@ -1,7 +1,7 @@
-import { DivergingChart, TimeSeriesChart } from "@/kit/charts";
-import type { Unit } from "@/kit/charts";
+import { DivergingChart, TimeSeriesChart } from '@/kit/charts'
+import type { NumericUnit } from '@/kit/formatters'
 
-export type RollingPoint = { date: string; value: number };
+export type RollingPoint = { date: string; value: number }
 
 function Rolling({
   label,
@@ -9,13 +9,13 @@ function Rolling({
   unit,
   points,
 }: {
-  label: string;
-  caption?: string;
-  unit: Unit;
-  points: RollingPoint[];
+  label: string
+  caption?: string
+  unit: NumericUnit
+  points: RollingPoint[]
 }) {
   return (
-    <figure style={{ margin: 0 }}>
+    <figure className="kit-figure">
       <TimeSeriesChart
         label={`${label} over time`}
         unit={unit}
@@ -24,7 +24,7 @@ function Rolling({
           {
             id: label,
             label,
-            tone: "accent",
+            tone: 'accent',
             points: points.map((p) => ({
               time: Date.parse(p.date),
               value: p.value,
@@ -34,7 +34,7 @@ function Rolling({
       />
       <figcaption>{caption}</figcaption>
     </figure>
-  );
+  )
 }
 
 /** One Factor's rolling coefficient (exposure) over time. */
@@ -42,9 +42,9 @@ export const FactorExposureChart = ({
   factor,
   points,
 }: {
-  factor: string;
-  points: RollingPoint[];
-}) => <Rolling label={factor} unit="number" points={points} />;
+  factor: string
+  points: RollingPoint[]
+}) => <Rolling label={factor} unit="number" points={points} />
 
 /** Rolling daily alpha over time. */
 export const AlphaChart = ({ points }: { points: RollingPoint[] }) => (
@@ -54,17 +54,17 @@ export const AlphaChart = ({ points }: { points: RollingPoint[] }) => (
     unit="percent"
     points={points}
   />
-);
+)
 
 /** The Factor coefficients of the most recent rolling window, signed either side of zero. */
 export const LatestExposuresChart = ({
   exposures,
   windowEnd,
 }: {
-  exposures: { factor: string; value: number }[];
-  windowEnd: string;
+  exposures: { factor: string; value: number }[]
+  windowEnd: string
 }) => (
-  <figure style={{ margin: 0 }}>
+  <figure className="kit-figure">
     <DivergingChart
       label="Latest Factor Exposures"
       unit="number"
@@ -72,9 +72,9 @@ export const LatestExposuresChart = ({
     />
     <figcaption>Latest Factor Exposures (window ending {windowEnd})</figcaption>
   </figure>
-);
+)
 
 /** Rolling R² over time. */
 export const RSquaredChart = ({ points }: { points: RollingPoint[] }) => (
   <Rolling label="R²" unit="number" points={points} />
-);
+)

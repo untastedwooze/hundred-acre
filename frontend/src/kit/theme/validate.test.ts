@@ -22,6 +22,12 @@ describe('validateTheme', () => {
     expect(issues.some((i) => i.token === 'tone.gain' && i.kind === 'contrast')).toBe(true)
   })
 
+  it('rejects an opacity outside 0 to 1', () => {
+    const issues = validateTheme({ ...light, opacity: { ...light.opacity, dimmed: '45%' } })
+    expect(issues.some((i) => i.kind === 'range' && i.token === 'opacity.dimmed')).toBe(true)
+    expect(validateTheme({ ...light, opacity: { ...light.opacity, dimmed: '2' } }).some((i) => i.token === 'opacity.dimmed')).toBe(true)
+  })
+
   it('rejects series colours that are too similar', () => {
     const series = [...light.series] as Theme['series']
     series[3] = series[2]

@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
+    "gen:lint": "node scripts/genOxlintrc.mjs",
     "budgets": "node scripts/bundleBudget.mjs",
     "preview": "vite preview",
     "test": "vitest run",

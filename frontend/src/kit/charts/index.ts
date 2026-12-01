@@ -1,6 +1,7 @@
 export { default as TimeSeriesChart } from './catalog/TimeSeriesChart'
-export type { TimeSeriesChartProps, TimeSeries, TimeSeriesPoint, ChartMarker, Unit, Tone } from './catalog/TimeSeriesChart'
+export type { TimeSeriesChartProps, TimeSeries, TimeSeriesPoint, ChartMarker, Tone } from './catalog/TimeSeriesChart'
 export { default as DivergingChart } from './catalog/DivergingChart'
 export type { DivergingChartProps, DivergingDatum } from './catalog/DivergingChart'
 export { nearestPoint } from './primitives/nearest'
 export { ChartGroup } from './primitives/ChartGroup'
+export type { Unit, NumericUnit } from '@/kit/formatters'

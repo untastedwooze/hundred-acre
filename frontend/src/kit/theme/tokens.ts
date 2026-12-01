@@ -35,6 +35,8 @@ export type Theme = {
   radius: Record<'sm' | 'md' | 'lg', string>
   fontSize: Record<'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl', string>
   font: { sans: string; mono: string; numeric: string }
+  /** Opacities, as unitless numbers 0-1: a dimmed (toggled-off) control, an area-fill under a line, a drag selection. */
+  opacity: Record<'dimmed' | 'area' | 'selection', string>
   /** Container width below which multi-column layouts collapse to one column. */
   breakpoint: { phone: string }
   layout: { pageWidth: string }

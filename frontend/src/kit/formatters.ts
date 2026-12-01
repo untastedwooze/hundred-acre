@@ -46,3 +46,33 @@ export function formatCount(count: number): string {
 export function formatNumber(value: number): string {
   return signed(value, 2)
 }
+
+/** The one unit vocabulary shared by formatters, charts and tables. It decides formatting, alignment and sort order. */
+export type Unit = 'text' | 'money' | 'percent' | 'bps' | 'count' | 'number' | 'date' | 'ticker'
+/** Units a chart can plot: those whose values are numbers. */
+export type NumericUnit = 'money' | 'percent' | 'bps' | 'count' | 'number'
+
+const numericUnits: readonly Unit[] = ['money', 'percent', 'bps', 'count', 'number']
+export const isNumericUnit = (unit: Unit): unit is NumericUnit => numericUnits.includes(unit)
+
+/** Formats a raw value (in the unit's input form) with the unit's formatter. */
+export function formatValue(unit: Unit, value: string | number): string {
+  switch (unit) {
+    case 'money':
+      return formatMoney(value)
+    case 'percent':
+      return formatPercent(Number(value))
+    case 'bps':
+      return formatBps(Number(value))
+    case 'count':
+      return formatCount(Number(value))
+    case 'number':
+      return formatNumber(Number(value))
+    case 'date':
+      return formatDate(String(value))
+    case 'ticker':
+      return formatTicker(String(value))
+    case 'text':
+      return String(value)
+  }
+}

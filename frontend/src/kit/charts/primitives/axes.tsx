@@ -1,4 +1,5 @@
 import type { ScaleLinear, ScaleLogarithmic, ScaleTime } from 'd3-scale'
+import { chartGeometry as geo } from './geometry'
 
 export type Margin = { top: number; right: number; bottom: number; left: number }
 const label = { fill: 'var(--chart-axis-label)', style: { fontSize: 'var(--font-size-sm)' } } as const
@@ -9,7 +10,7 @@ export function YAxis({ scale, margin, width, format }: { scale: ScaleLinear<num
       {scale.ticks(4).map((v) => (
         <g key={v}>
           <line x1={margin.left} x2={width - margin.right} y1={scale(v)} y2={scale(v)} stroke="var(--chart-grid)" />
-          <text x={margin.left - 8} y={scale(v)} textAnchor="end" dominantBaseline="middle" {...label}>
+          <text x={margin.left - geo.axis.yLabelGap} y={scale(v)} textAnchor="end" dominantBaseline="middle" {...label}>
             {format(v)}
           </text>
         </g>
@@ -19,7 +20,6 @@ export function YAxis({ scale, margin, width, format }: { scale: ScaleLinear<num
 }
 
 const DAY = 86_400_000
-const CHAR = 7 // approximate glyph width of the small numeric font
 
 /** One date format for the whole axis, chosen from the visible span, so ticks never mix styles. */
 function dateFormat(spanMs: number): (t: Date) => string {
@@ -44,11 +44,11 @@ export function XAxis({ scale, margin, height, width }: { scale: ScaleTime<numbe
       {ticks.map((t) => {
         const text = format(t)
         const x = scale(t)
-        const half = (text.length * CHAR) / 2
+        const half = (text.length * geo.axis.glyphWidth) / 2
         // Labels near an edge anchor inward instead of being clipped by it.
         const anchor = x + half > width ? 'end' : x - half < 0 ? 'start' : 'middle'
         return (
-          <text key={+t} x={x} y={height - margin.bottom + 16} textAnchor={anchor} {...label}>
+          <text key={+t} x={x} y={height - margin.bottom + geo.axis.xLabelOffset} textAnchor={anchor} {...label}>
             {text}
           </text>
         )

@@ -1,15 +1,6 @@
-import { formatBps, formatCount, formatMoney, formatNumber, formatPercent } from '@/kit/formatters'
+import { formatValue, type NumericUnit } from '@/kit/formatters'
 
-type Unit = 'money' | 'percent' | 'bps' | 'count' | 'number'
 type Exportable = { label: string; points: { time: number; value: number }[] }
-
-const formatters: Record<Unit, (v: number) => string> = {
-  money: formatMoney,
-  percent: formatPercent,
-  bps: formatBps,
-  count: formatCount,
-  number: formatNumber,
-}
 
 const cell = (text: string) => (/[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text)
 
@@ -17,9 +8,9 @@ const cell = (text: string) => (/[",\r\n]/.test(text) ? `"${text.replace(/"/g, '
  * CSV of the series' points inside `timeRange`: a Time column (ISO 8601 UTC) and one
  * column per series, values formatted by unit. A series with no point at a moment leaves the cell empty.
  */
-export function seriesToCsv(series: Exportable[], unit: Unit, timeRange?: readonly [number, number]): string {
+export function seriesToCsv(series: Exportable[], unit: NumericUnit, timeRange?: readonly [number, number]): string {
   const [from, to] = timeRange ?? [-Infinity, Infinity]
-  const format = formatters[unit]
+  const format = (v: number) => formatValue(unit, v)
   const byTime = new Map<number, Map<number, string>>()
   series.forEach((s, i) => {
     for (const p of s.points) {
@@ -34,4 +25,10 @@ export function seriesToCsv(series: Exportable[], unit: Unit, timeRange?: readon
     lines.push([new Date(time).toISOString(), ...series.map((_, i) => values.get(i) ?? '')].map(cell).join(','))
   }
   return lines.join('\r\n') + '\r\n'
+}
+
+/** CSV of a diverging chart: a Label and a Value column, one row per datum in the order drawn, values formatted by unit. */
+export function divergingToCsv(data: { id: string; label: string; value: number }[], unit: NumericUnit): string {
+  const lines = [['Label', 'Value'], ...data.map((d) => [d.label, formatValue(unit, d.value)])]
+  return lines.map((l) => l.map(cell).join(',')).join('\r\n') + '\r\n'
 }

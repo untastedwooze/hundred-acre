@@ -8,7 +8,7 @@ export const MIN_SERIES_CONTRAST = 3
 /** Minimum CIE76 distance between any two series colours. */
 export const MIN_SERIES_DISTANCE = 20
 
-export type ThemeIssue = { kind: 'contrast' | 'distinct'; token: string; message: string }
+export type ThemeIssue = { kind: 'contrast' | 'distinct' | 'range'; token: string; message: string }
 
 export function validateTheme(theme: Theme): ThemeIssue[] {
   const issues: ThemeIssue[] = []
@@ -39,6 +39,12 @@ export function validateTheme(theme: Theme): ThemeIssue[] {
           message: `${theme.id}: series.${i + 1} and series.${j + 1} are too similar (distance ${d.toFixed(1)}, need ${MIN_SERIES_DISTANCE})`,
         })
       }
+    }
+  }
+  for (const [k, v] of Object.entries(theme.opacity)) {
+    const n = Number(v)
+    if (v.trim() === '' || !Number.isFinite(n) || n < 0 || n > 1) {
+      issues.push({ kind: 'range', token: `opacity.${k}`, message: `${theme.id}: opacity.${k} "${v}" must be a number from 0 to 1` })
     }
   }
   return issues

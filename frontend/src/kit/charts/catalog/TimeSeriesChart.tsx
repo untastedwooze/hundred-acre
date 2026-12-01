@@ -4,7 +4,7 @@ import { useZoomPan } from '../primitives/useZoomPan'
 import type { Range } from '../primitives/zoom'
 import { scaleLinear, scaleLog, scaleTime } from 'd3-scale'
 import { extent } from 'd3-array'
-import { formatBps, formatCount, formatDate, formatMoney, formatNumber, formatPercent } from '@/kit/formatters'
+import { formatDate, formatValue, type NumericUnit } from '@/kit/formatters'
 import { useTheme } from '@/kit/theme'
 import { CanvasMarks, type CanvasLayer } from '../primitives/CanvasMarks'
 import { XAxis, YAxis, type Margin } from '../primitives/axes'
@@ -15,9 +15,11 @@ import { Legend } from '../primitives/Legend'
 import { ExportButtons } from '../primitives/ExportButtons'
 import { seriesToCsv } from '../primitives/exportData'
 import { Tooltip } from '../primitives/Tooltip'
+import { chartGeometry as geo } from '../primitives/geometry'
+import { canvasThreshold } from '../canvasThreshold'
+import '../charts.css'
 import { useContainerWidth } from '../primitives/useContainerWidth'
 
-export type Unit = 'money' | 'percent' | 'bps' | 'count' | 'number'
 export type Tone = 'gain' | 'loss' | 'neutral' | 'accent' | 'warning' | 'muted'
 /** `time` is epoch milliseconds. */
 export type TimeSeriesPoint = { time: number; value: number }
@@ -41,7 +43,7 @@ export type TimeSeriesChartProps = {
   label: string
   series: TimeSeries[]
   /** Unit of the values; formats axis ticks and tooltips. */
-  unit: Unit
+  unit: NumericUnit
   /** Value axis scale. 'log' ignores non-positive values and has no zero baseline. Default 'linear'. */
   scale?: 'linear' | 'log'
   /** Linear scale includes zero (default true). */
@@ -62,20 +64,10 @@ export type TimeSeriesChartProps = {
    * No effect outside a group; explicit crosshair / timeRange props take precedence.
    */
   linked?: boolean
-  /** A series with more visible points than this is drawn on canvas instead of SVG. Default 2000. */
-  canvasThreshold?: number
 }
 
-const formatters: Record<Unit, (v: number) => string> = {
-  money: formatMoney,
-  percent: formatPercent,
-  bps: formatBps,
-  count: formatCount,
-  number: formatNumber,
-}
-
-const HEIGHT = 240
-const BASE_MARGIN: Margin = { top: 16, right: 16, bottom: 28, left: 64 }
+const HEIGHT = geo.height
+const BASE_MARGIN: Margin = geo.margin
 
 const colorOf = (s: TimeSeries, i: number) => (s.tone ? `var(--tone-${s.tone})` : `var(--series-${(i % 8) + 1})`)
 
@@ -91,7 +83,6 @@ export default function TimeSeriesChart({
   timeRange,
   onTimeRangeChange,
   linked = false,
-  canvasThreshold = 2000,
 }: TimeSeriesChartProps) {
   const group = useChartGroup()
   const g = linked ? group : null
@@ -121,7 +112,7 @@ export default function TimeSeriesChart({
       else if (series.some((s) => s.id !== id && !next.has(s.id))) next.add(id) // keep one series visible
       return next
     })
-  const format = formatters[unit]
+  const format = (v: number) => formatValue(unit, v)
   const isLog = scale === 'log'
 
   // The full extent covers every series, hidden or not, so zoom bounds stay stable when toggling.
@@ -207,7 +198,9 @@ export default function TimeSeriesChart({
     setCursor(times[next].time)
   }
 
-  const dense = visible.map((s) => s.points.length > canvasThreshold)
+  // Past the threshold in total, every visible series moves to canvas together, so they stay visually consistent.
+  const onCanvas = allPoints.length > canvasThreshold()
+  const dense = visible.map(() => onCanvas)
   const layers: CanvasLayer[] = visible.flatMap((s, i) =>
     dense[i]
       ? [{ id: s.id, points: s.points.map((p) => ({ x: px(p.time), y: y(p.value) })), color: s.canvasColor, mark: s.mark ?? 'line', curve: s.curve ?? 'linear' }]
@@ -227,8 +220,7 @@ export default function TimeSeriesChart({
       ref={ref}
       data-range-from={t0}
       data-range-to={t1}
-      // Vertical swipes still scroll the page; horizontal ones pan the chart.
-      style={{ position: 'relative', width: '100%', touchAction: 'pan-y', userSelect: 'none' }}
+      className="kit-chart"
       onMouseDown={handlers.onMouseDown}
       onMouseMove={(e) => {
         handlers.onMouseMove(e)
@@ -255,7 +247,7 @@ export default function TimeSeriesChart({
         width={width}
         height={HEIGHT}
         viewBox={`0 0 ${width} ${HEIGHT}`}
-        style={{ display: 'block' }}
+        className="kit-chart-svg"
       >
         <YAxis scale={y} margin={MARGIN} width={width} format={format} />
         <XAxis scale={x} margin={MARGIN} height={HEIGHT} width={width} />
@@ -264,8 +256,8 @@ export default function TimeSeriesChart({
           const mx = px(Math.min(t1, Math.max(t0, m.time)))
           return (
             <g key={m.id} data-chart-marker>
-              <line x1={mx} x2={mx} y1={MARGIN.top} y2={plotBottom} stroke="var(--chart-axis-label)" strokeDasharray="4 3" />
-              <path d={`M ${mx} ${MARGIN.top} l -4 -6 h 8 z`} fill="var(--chart-axis-label)" />
+              <line x1={mx} x2={mx} y1={MARGIN.top} y2={plotBottom} stroke="var(--chart-axis-label)" strokeDasharray={geo.markerDash} />
+              <path d={`M ${mx} ${MARGIN.top} l -${geo.markerCapHalf} -${geo.markerCapHeight} h ${geo.markerCapHalf * 2} z`} fill="var(--chart-axis-label)" />
               <title>{m.label}</title>
             </g>
           )
@@ -282,14 +274,14 @@ export default function TimeSeriesChart({
           )
         })}
         {selection && (
-          <rect data-selection x={selection.from} y={MARGIN.top} width={selection.to - selection.from} height={plotBottom - MARGIN.top} fill="var(--chart-crosshair)" opacity={0.2} />
+          <rect data-selection x={selection.from} y={MARGIN.top} width={selection.to - selection.from} height={plotBottom - MARGIN.top} fill="var(--chart-crosshair)" opacity="var(--opacity-selection)" />
         )}
         {snapped && (
           <g data-crosshair>
             <line x1={px(snapped.time)} x2={px(snapped.time)} y1={MARGIN.top} y2={plotBottom} stroke="var(--chart-crosshair)" />
             {visible.map((s) => {
               const p = nearestPoint(s.points, snapped.time)
-              return p && <circle key={s.id} cx={px(p.time)} cy={y(p.value)} r={4} fill={s.color} />
+              return p && <circle key={s.id} cx={px(p.time)} cy={y(p.value)} r={geo.crosshairDotRadius} fill={s.color} />
             })}
           </g>
         )}
@@ -298,7 +290,7 @@ export default function TimeSeriesChart({
         <Tooltip x={px(snapped.time)} containerWidth={width} heading={formatDate(new Date(snapped.time).toISOString())} rows={rows} />
       )}
       {/* Below the plot, so the buttons never sit under the tooltip. */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 'var(--space-sm)' }}>
+      <div className="kit-chart-footer">
         {series.length > 1 ? (
           <Legend
             label={`${label} legend`}
@@ -308,15 +300,13 @@ export default function TimeSeriesChart({
         ) : (
           <span />
         )}
-        <div style={{ marginLeft: 'auto', marginTop: 'var(--space-2, 8px)' }}>
-          <ExportButtons
-            label={label}
-            // Only series the legend has not hidden, within the visible range.
-            csv={() => seriesToCsv(visible, unit, zoom ?? undefined)}
-            getSvg={() => svgRef.current}
-            legend={series.length > 1 ? visible.map((s) => ({ label: s.label, color: s.color })) : []}
-          />
-        </div>
+        <ExportButtons
+          label={label}
+          // Only series the legend has not hidden, within the visible range.
+          csv={() => seriesToCsv(visible, unit, zoom ?? undefined)}
+          getSvg={() => svgRef.current}
+          legend={series.length > 1 ? visible.map((s) => ({ label: s.label, color: s.color })) : []}
+        />
       </div>
     </div>
   )
