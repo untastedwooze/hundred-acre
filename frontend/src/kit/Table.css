@@ -1,6 +1,9 @@
 .kit-table-scroll {
   max-height: var(--table-max-height, 32rem);
   overflow: auto;
+  /* The virtualizer resizes the spacer rows as it scrolls; browser scroll anchoring would then shift
+     scrollTop to compensate, which moves the window again, and the table scrolls on by itself. */
+  overflow-anchor: none;
 }
 .kit-table {
   width: 100%;

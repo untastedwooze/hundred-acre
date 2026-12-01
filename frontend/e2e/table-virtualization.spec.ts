@@ -33,3 +33,16 @@ test('sorting, sticky header and pinned column work while virtualized', async ({
   await scroller(page).evaluate((el) => (el.scrollTop = 0))
   await expect(t.getByRole('row').nth(1).getByRole('cell').nth(4)).toHaveText('84,983')
 })
+
+test('a wheel burst on the virtualized table stops where the wheel stopped', async ({ page }) => {
+  const area = scroller(page)
+  await area.scrollIntoViewIfNeeded()
+  const box = (await area.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  for (let i = 0; i < 40; i++) await page.mouse.wheel(0, 60)
+  for (let i = 0; i < 5; i++) await page.mouse.wheel(0, -60)
+  // Scroll anchoring used to fight the virtualizer's spacer rows, so the table kept scrolling on its own.
+  await expect.poll(() => area.evaluate((el) => el.scrollTop)).toBe(35 * 60)
+  await page.waitForTimeout(500)
+  expect(await area.evaluate((el) => el.scrollTop)).toBe(35 * 60)
+})

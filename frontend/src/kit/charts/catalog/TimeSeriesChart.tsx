@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { useChartGroup } from '../primitives/chartGroupContext'
 import { useZoomPan } from '../primitives/useZoomPan'
 import type { Range } from '../primitives/zoom'
@@ -11,6 +11,7 @@ import { XAxis, YAxis, type Margin } from '../primitives/axes'
 import { yAxisMargin } from '../primitives/yAxisMargin'
 import { AreaMark, LineMark, type Curve } from '../primitives/marks'
 import { nearestPoint } from '../primitives/nearest'
+import { windowSeries } from '../primitives/window'
 import { Legend } from '../primitives/Legend'
 import { ExportButtons } from '../primitives/ExportButtons'
 import { seriesToCsv } from '../primitives/exportData'
@@ -128,14 +129,15 @@ export default function TimeSeriesChart({
     // Canvas cannot read CSS variables, so it gets the same tokens resolved from the active theme object.
     .map((s, i) => ({ ...s, color: colors[i], canvasColor: s.tone ? theme.tone[s.tone] : theme.series[i % 8] }))
     .filter((s) => !hidden.has(s.id))
-    .map((s) => ({
-    ...s,
-    points: s.points.filter((p) => p.time >= from && p.time <= to && (!isLog || p.value > 0)),
-  }))
+    .map((s) => {
+      const w = windowSeries(isLog ? s.points.filter((p) => p.value > 0) : s.points, from, to, s.curve ?? 'linear')
+      // `points` are those inside the range; `drawn` reaches one point past each edge, clipped to the plot.
+      return { ...s, points: w.inside, drawn: w.drawn, fit: w.values }
+    })
 
   const allPoints = visible.flatMap((s) => s.points)
   const [t0 = 0, t1 = 1] = zoom ?? extent(allPoints, (p) => p.time)
-  const [lo = 0, hi = 1] = extent(allPoints, (p) => p.value)
+  const [lo = 0, hi = 1] = extent(visible.flatMap((s) => s.fit))
 
   const plotBottom = HEIGHT - BASE_MARGIN.bottom
   const y = isLog
@@ -153,6 +155,8 @@ export default function TimeSeriesChart({
     .domain([t0, t1 === t0 ? t0 + 1 : t1])
     .range([MARGIN.left, width - MARGIN.right])
   const baseline = isLog || !zeroBaseline ? plotBottom : y(0)
+  const plot = { x: MARGIN.left, y: MARGIN.top, width: Math.max(0, width - MARGIN.left - MARGIN.right), height: plotBottom - MARGIN.top }
+  const clipId = `kit-plot-${useId().replace(/[^\w-]/g, '')}`
   // A single-moment chart sits mid-plot instead of on the left edge.
   const px = (t: number) => (t1 === t0 ? (MARGIN.left + width - MARGIN.right) / 2 : x(t))
 
@@ -203,7 +207,7 @@ export default function TimeSeriesChart({
   const dense = visible.map(() => onCanvas)
   const layers: CanvasLayer[] = visible.flatMap((s, i) =>
     dense[i]
-      ? [{ id: s.id, points: s.points.map((p) => ({ x: px(p.time), y: y(p.value) })), color: s.canvasColor, mark: s.mark ?? 'line', curve: s.curve ?? 'linear' }]
+      ? [{ id: s.id, points: s.drawn.map((p) => ({ x: px(p.time), y: y(p.value) })), color: s.canvasColor, mark: s.mark ?? 'line', curve: s.curve ?? 'linear' }]
       : [],
   )
 
@@ -236,7 +240,7 @@ export default function TimeSeriesChart({
         if (!touching.current) setCursor(null)
       }}
     >
-      {layers.length > 0 && <CanvasMarks layers={layers} width={width} height={HEIGHT} baseline={baseline} />}
+      {layers.length > 0 && <CanvasMarks layers={layers} width={width} height={HEIGHT} baseline={baseline} clip={plot} />}
       <svg
         ref={svgRef}
         role="img"
@@ -262,9 +266,15 @@ export default function TimeSeriesChart({
             </g>
           )
         })}
+        <defs>
+          <clipPath id={clipId}>
+            <rect {...plot} />
+          </clipPath>
+        </defs>
+        <g clipPath={`url(#${clipId})`} data-plot-clip>
         {visible.map((s, i) => {
           if (dense[i]) return <g key={s.id} data-series={s.id} />
-          const pts = s.points.map((p) => ({ x: px(p.time), y: y(p.value) }))
+          const pts = s.drawn.map((p) => ({ x: px(p.time), y: y(p.value) }))
           const color = s.color
           return (
             <g key={s.id} data-series={s.id}>
@@ -273,6 +283,7 @@ export default function TimeSeriesChart({
             </g>
           )
         })}
+        </g>
         {selection && (
           <rect data-selection x={selection.from} y={MARGIN.top} width={selection.to - selection.from} height={plotBottom - MARGIN.top} fill="var(--chart-crosshair)" opacity="var(--opacity-selection)" />
         )}
