@@ -1,0 +1,128 @@
+/* All values come from the active theme, written onto :root as custom properties by kit/theme. */
+:root {
+  font: var(--font-size-md) / 145% var(--font-sans);
+  letter-spacing: 0.01em;
+  color: var(--text-body);
+  background: var(--surface-bg);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+#root {
+  width: var(--layout-page-width);
+  max-width: 100%;
+  margin: 0 auto;
+  text-align: center;
+  border-inline: 1px solid var(--surface-border);
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--surface-bg);
+}
+
+h1,
+h2 {
+  font-family: var(--font-sans);
+  font-weight: 500;
+  color: var(--text-heading);
+}
+
+h1 {
+  font-size: var(--font-size-xxl);
+  margin: var(--space-md) 0;
+  overflow-wrap: anywhere;
+}
+h2 {
+  font-size: var(--font-size-xl);
+  line-height: 118%;
+  margin: 0 0 var(--space-sm);
+}
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--tone-accent);
+}
+
+td,
+th {
+  padding-block: var(--row-density);
+}
+
+code {
+  font-family: var(--font-mono);
+  display: inline-flex;
+  border-radius: var(--radius-sm);
+  color: var(--text-heading);
+  font-size: var(--font-size-sm);
+  line-height: 135%;
+  padding: var(--space-xs) var(--space-sm);
+  background: var(--surface-raised);
+}
+
+* {
+  transition-duration: var(--motion-duration);
+}
+
+/* Numeric font token: tabular figures so numbers line up in columns. */
+td,
+th,
+time,
+.num,
+svg text {
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Layout collapses to one column when a container is narrower than the breakpoint token. */
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm) var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+}
+
+header nav {
+  display: flex;
+  gap: var(--space-md);
+}
+
+main {
+  padding-inline: var(--space-md);
+  min-width: 0;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--breakpoint-phone)), 1fr));
+  gap: var(--space-md);
+  justify-items: center;
+}
+
+.scroll-region {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm) var(--space-md);
+}
+
+img,
+svg {
+  max-width: 100%;
+}

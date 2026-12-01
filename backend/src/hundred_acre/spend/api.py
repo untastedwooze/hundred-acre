@@ -2,6 +2,7 @@
 
 from datetime import timezone
 from decimal import Decimal
+from typing import Literal
 from functools import lru_cache
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -30,10 +31,129 @@ def _dollars(value: Decimal) -> str:
     return format(value.normalize(), "f")
 
 
+# Response models: they exist so the generated OpenAPI schema (and the frontend types made from it) is exact.
+# Dollar amounts are full-precision decimal strings; the UI rounds.
+
+
+class FeatureSpend(BaseModel):
+    issue: int
+    title: str
+    state: str
+    dollars: str
+    build_dollars: str
+    maintenance_dollars: str
+    completed_at: str | None  # UTC ISO timestamp the Feature first closed
+    sessions: int
+    low_confidence_sessions: int
+
+
+class FeaturesReport(BaseModel):
+    github_available: bool
+    features: list[FeatureSpend]
+    overhead_dollars: str
+    unresolved_dollars: str
+    unpriced_messages: int
+
+
+class StageSpend(BaseModel):
+    stage: str
+    dollars: str
+
+
+class SubIssueSpend(BaseModel):
+    issue: int
+    title: str
+    dollars: str
+
+
+class ModelSpend(BaseModel):
+    model: str
+    dollars: str
+
+
+class SessionSpend(BaseModel):
+    session_id: str
+    stage: str
+    sub_issue: int
+    first_seen: str
+    dollars: str
+
+
+class FeatureDetail(BaseModel):
+    github_available: Literal[True] = True
+    issue: int
+    title: str
+    state: str
+    dollars: str
+    build_dollars: str
+    maintenance_dollars: str
+    unpriced_messages: int
+    by_stage: list[StageSpend]
+    by_sub_issue: list[SubIssueSpend]
+    by_model: list[ModelSpend]
+    by_session: list[SessionSpend]
+
+
+class GithubUnavailableDetail(BaseModel):
+    github_available: Literal[False] = False
+
+
+class SurfaceFeature(BaseModel):
+    issue: int
+    title: str
+    state: str
+    dollars: str
+
+
+class SurfaceSpend(BaseModel):
+    github_available: bool
+    surface: str
+    feature: SurfaceFeature | None
+
+
+class TotalSpend(BaseModel):
+    dollars: str
+    unpriced_messages: int
+    unpriced_tokens: int
+    unpriced_models: list[str]
+    has_unpriced: bool
+
+
+class SeriesPoint(BaseModel):
+    timestamp: str
+    dollars: str
+
+
+class SpendSeries(BaseModel):
+    points: list[SeriesPoint]
+    unpriced_messages: int
+
+
+class SessionAttribution(BaseModel):
+    session_id: str
+    dollars: str
+    last_seen: str
+    source: Literal["inferred", "manual"]
+    target_issue: int | None
+    target_title: str | None
+    low_confidence: bool
+
+
+class SessionsReport(BaseModel):
+    github_available: bool
+    sessions: list[SessionAttribution]
+
+
+class AttributionResult(BaseModel):
+    session_id: str
+    source: Literal["manual"]
+    target_issue: int | None
+
+
 @router.get("/features")
 def get_features(
     engine: Engine = Depends(get_spend_engine), source: FeatureSource = Depends(get_feature_source)
-) -> dict:
+) -> FeaturesReport:
     """Per-Feature Spend and Overhead. When GitHub is unreachable, `github_available` is false and
     `features` is empty; this endpoint still answers 200 so only the Spend views degrade."""
     report = feature_spend(engine, source)
@@ -64,7 +184,7 @@ def get_features(
 @router.get("/features/{issue}")
 def get_feature_detail(
     issue: int, engine: Engine = Depends(get_spend_engine), source: FeatureSource = Depends(get_feature_source)
-) -> dict:
+) -> FeatureDetail | GithubUnavailableDetail:
     """One Feature's Spend by Stage, sub-issue, model and Session. 404 unless `issue` is a top-level
     issue; when GitHub is unreachable it answers 200 with `github_available` false."""
     try:
@@ -101,7 +221,7 @@ def get_feature_detail(
 @router.get("/surfaces/{name}")
 def get_surface_spend(
     name: str, engine: Engine = Depends(get_spend_engine), source: FeatureSource = Depends(get_feature_source)
-) -> dict:
+) -> SurfaceSpend:
     """The Spend of the Feature that declares UI Surface `name` ($0 for a Feature with no Spend yet). 404 if
     no Feature declares it; 200 with `github_available: false` when GitHub is unreachable."""
     unavailable = {"github_available": False, "surface": name, "feature": None}
@@ -123,7 +243,7 @@ def get_surface_spend(
 
 
 @router.get("/total")
-def get_total_spend(engine: Engine = Depends(get_spend_engine)) -> dict[str, str | int | bool | list[str]]:
+def get_total_spend(engine: Engine = Depends(get_spend_engine)) -> TotalSpend:
     total = total_spend(engine)
     return {
         "dollars": format(total.dollars.normalize(), "f"),  # full precision; the UI rounds to the cent
@@ -135,7 +255,7 @@ def get_total_spend(engine: Engine = Depends(get_spend_engine)) -> dict[str, str
 
 
 @router.get("/series")
-def get_spend_series(engine: Engine = Depends(get_spend_engine)) -> dict:
+def get_spend_series(engine: Engine = Depends(get_spend_engine)) -> SpendSeries:
     series = cumulative_spend(engine)
     return {
         "points": [
@@ -151,7 +271,7 @@ def get_sessions(
     needs_review: bool = False,
     engine: Engine = Depends(get_spend_engine),
     source: FeatureSource = Depends(get_feature_source),
-) -> dict:
+) -> SessionsReport:
     """Sessions with their Attribution. `needs_review=true` lists only low-confidence ones.
     When GitHub is unreachable, `github_available` is false and `sessions` is empty."""
     try:
@@ -179,13 +299,13 @@ class AttributionBody(BaseModel):
     target_issue: int | None  # null = Overhead
 
 
-@router.post("/sessions/{session_id}/attribution")
+@router.post("/sessions/{session_id}/attribution", response_model=AttributionResult)
 def post_attribution(
     session_id: str,
     body: AttributionBody,
     engine: Engine = Depends(get_spend_engine),
     source: FeatureSource = Depends(get_feature_source),
-) -> dict:
+) -> AttributionResult:
     """Manually re-attribute a Session to a Feature (any issue in it) or Overhead."""
     try:
         reattribute(engine, session_id, body.target_issue, source)

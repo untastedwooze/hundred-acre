@@ -1,0 +1,65 @@
+.kit-chart {
+  position: relative;
+  width: 100%;
+  /* Vertical swipes still scroll the page; horizontal ones pan the chart. */
+  touch-action: pan-y;
+  user-select: none;
+}
+.kit-chart-svg {
+  display: block;
+}
+.kit-chart-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+.kit-chart-footer .kit-chart-export {
+  margin-left: auto;
+  margin-top: var(--space-sm);
+}
+.kit-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-top: var(--space-sm);
+}
+.kit-legend button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs);
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.kit-legend button[aria-pressed='false'] {
+  opacity: var(--opacity-dimmed);
+  text-decoration: line-through;
+}
+.kit-legend-swatch {
+  width: var(--space-sm);
+  height: var(--space-sm);
+  border-radius: var(--radius-sm);
+  flex: none;
+}
+.kit-chart-export {
+  display: flex;
+  gap: var(--space-xs);
+  justify-content: flex-end;
+}
+.kit-chart-export button {
+  background: var(--surface-raised);
+  color: var(--text-body);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+  padding: 0 var(--space-sm);
+  cursor: pointer;
+}
+.kit-figure {
+  margin: 0;
+}
