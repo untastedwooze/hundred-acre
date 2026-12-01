@@ -142,6 +142,88 @@
         "title": "DailyBars",
         "type": "object"
       },
+      "DelistingAction": {
+        "properties": {
+          "assumed": {
+            "title": "Assumed",
+            "type": "boolean"
+          },
+          "cash_per_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cash Per Share"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "kind": {
+            "const": "delisting",
+            "default": "delisting",
+            "title": "Kind",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "cash",
+              "conversion",
+              "worthless"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ratio"
+          },
+          "target_security_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Security Id"
+          },
+          "target_ticker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Ticker"
+          }
+        },
+        "required": [
+          "date",
+          "outcome",
+          "cash_per_share",
+          "target_security_id",
+          "target_ticker",
+          "ratio",
+          "assumed"
+        ],
+        "title": "DelistingAction",
+        "type": "object"
+      },
       "DelistingDetail": {
         "properties": {
           "assumed": {
@@ -216,6 +298,42 @@
           "assumed"
         ],
         "title": "DelistingDetail",
+        "type": "object"
+      },
+      "DividendAction": {
+        "properties": {
+          "cash_amount": {
+            "title": "Cash Amount",
+            "type": "number"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "dividend_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dividend Type"
+          },
+          "kind": {
+            "const": "dividend",
+            "default": "dividend",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "cash_amount",
+          "dividend_type"
+        ],
+        "title": "DividendAction",
         "type": "object"
       },
       "ExposurePoint": {
@@ -912,6 +1030,85 @@
         "title": "SpendSeries",
         "type": "object"
       },
+      "SpinoffAction": {
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "kind": {
+            "const": "spinoff",
+            "default": "spinoff",
+            "title": "Kind",
+            "type": "string"
+          },
+          "other_security_id": {
+            "title": "Other Security Id",
+            "type": "integer"
+          },
+          "other_ticker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Ticker"
+          },
+          "ratio": {
+            "title": "Ratio",
+            "type": "number"
+          },
+          "role": {
+            "enum": [
+              "parent",
+              "child"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "other_security_id",
+          "other_ticker",
+          "ratio",
+          "role"
+        ],
+        "title": "SpinoffAction",
+        "type": "object"
+      },
+      "SplitAction": {
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "kind": {
+            "const": "split",
+            "default": "split",
+            "title": "Kind",
+            "type": "string"
+          },
+          "split_from": {
+            "title": "Split From",
+            "type": "number"
+          },
+          "split_to": {
+            "title": "Split To",
+            "type": "number"
+          }
+        },
+        "required": [
+          "date",
+          "split_from",
+          "split_to"
+        ],
+        "title": "SplitAction",
+        "type": "object"
+      },
       "StageSpend": {
         "properties": {
           "dollars": {
@@ -1383,6 +1580,72 @@
           }
         },
         "summary": "Security Detail"
+      }
+    },
+    "/api/market/securities/{security_id}/corporate-actions": {
+      "get": {
+        "description": "A Security's current-revision Corporate Actions, newest first: splits, dividends, spinoffs and its Delisting.",
+        "operationId": "security_corporate_actions_api_market_securities__security_id__corporate_actions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "security_id",
+            "required": true,
+            "schema": {
+              "title": "Security Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "discriminator": {
+                      "mapping": {
+                        "delisting": "#/components/schemas/DelistingAction",
+                        "dividend": "#/components/schemas/DividendAction",
+                        "spinoff": "#/components/schemas/SpinoffAction",
+                        "split": "#/components/schemas/SplitAction"
+                      },
+                      "propertyName": "kind"
+                    },
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/SplitAction"
+                      },
+                      {
+                        "$ref": "#/components/schemas/DividendAction"
+                      },
+                      {
+                        "$ref": "#/components/schemas/SpinoffAction"
+                      },
+                      {
+                        "$ref": "#/components/schemas/DelistingAction"
+                      }
+                    ]
+                  },
+                  "title": "Response Security Corporate Actions Api Market Securities  Security Id  Corporate Actions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Security Corporate Actions"
       }
     },
     "/api/market/securities/{security_id}/daily-bars": {

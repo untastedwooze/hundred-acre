@@ -3,6 +3,7 @@ import { ApiError } from '@/kit/api/client'
 import QueryStatus from '@/kit/QueryStatus'
 import SpendBadge from '@/kit/SpendBadge'
 import PriceHistory from './PriceHistory'
+import CorporateActions from './CorporateActions'
 import { useSecurity } from './queries'
 
 const label = (type: string | null) => (type ? type.replace(/_/g, ' ') : 'unknown type')
@@ -81,6 +82,7 @@ export default function SecurityPage() {
         )}
       </QueryStatus>
       <PriceHistory securityId={id} />
+      <CorporateActions securityId={id} />
       <SpendBadge surface="security" />
     </>
   )

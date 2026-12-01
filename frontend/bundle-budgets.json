@@ -1,6 +1,6 @@
 {
   "measured": "2026-12-01, vite 8 production build, gzip bytes of JS chunks (CSS excluded)",
-  "baseline": { "shell": 95519, "factors": 27656, "gallery": 52315, "spend": 53745, "security": 29600 },
+  "baseline": { "shell": 95519, "factors": 27656, "gallery": 52315, "spend": 53745, "security": 55500 },
   "headroomPercent": 10,
-  "budgets": { "shell": 106000, "factors": 31000, "gallery": 58000, "spend": 60000, "security": 32500 }
+  "budgets": { "shell": 106000, "factors": 31000, "gallery": 58000, "spend": 60000, "security": 61000 }
 }

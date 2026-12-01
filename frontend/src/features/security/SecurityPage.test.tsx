@@ -16,6 +16,7 @@ const delisting = { day: "2026-11-03", outcome: "cash", cash_per_share: 94.5, ta
 function stub(security: { status: number; body?: unknown }) {
   const fetchMock = vi.fn((url: string) => {
     if (url.includes("/daily-bars")) return Promise.resolve(json({ bars: [], gaps: [] }))
+    if (url.endsWith("/corporate-actions")) return Promise.resolve(json([]));
     if (url.startsWith("/api/market/securities/"))
       return Promise.resolve(security.status === 200 ? json(security.body) : { ok: false, status: security.status, json: async () => ({}) });
     if (url.startsWith("/api/spend/surfaces/"))

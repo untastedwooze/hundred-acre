@@ -7,7 +7,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 const json = (body: unknown) => ({ ok: true, status: 200, json: async () => body })
 const detail = {
-  security_id: 7, ticker: 'META', name: 'Meta Platforms', type: 'common_stock', issuer: null, active: true, provisional: false,
+  security_id: 7, ticker: 'META', name: 'Meta Platforms', type: 'common_stock', issuer: null, active: true, provisional: false, ticker_history: [], delisting: null,
 }
 const bar = (date: string, close: number) => ({ date, open: close, high: close, low: close, close, volume: 1000, vwap: close })
 
@@ -15,6 +15,7 @@ function stub(bars: ReturnType<typeof bar>[], barsStatus = 200) {
   const fetchMock = vi.fn((url: string) => {
     if (url.startsWith('/api/market/securities/7/daily-bars'))
       return Promise.resolve(barsStatus === 200 ? json({ bars, gaps: [] }) : { ok: false, status: barsStatus, json: async () => ({}) })
+    if (url.endsWith('/corporate-actions')) return Promise.resolve(json([]))
     if (url.startsWith('/api/market/securities/')) return Promise.resolve(json(detail))
     if (url.startsWith('/api/spend/surfaces/'))
       return Promise.resolve(json({ github_available: true, surface: 'security', feature: { issue: 116, title: 'Security page', state: 'open', dollars: '3.5' } }))
