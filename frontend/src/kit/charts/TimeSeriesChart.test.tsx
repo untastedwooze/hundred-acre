@@ -1,0 +1,57 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { expect, test, vi } from 'vitest'
+import { TimeSeriesChart } from '@/kit/charts'
+
+const DAY = 86_400_000
+const series = [
+  {
+    id: 'a',
+    label: 'Alpha',
+    mark: 'area' as const,
+    points: [
+      { time: 0, value: 10 },
+      { time: DAY, value: 20 },
+      { time: 2 * DAY, value: 15 },
+    ],
+  },
+  { id: 'b', label: 'Beta', points: [{ time: 0, value: 1 }, { time: 2 * DAY, value: 3 }] },
+]
+
+test('draws a line per series and an area where asked', () => {
+  const { container } = render(<TimeSeriesChart label="Test" unit="count" series={series} />)
+  expect(container.querySelectorAll('[data-series]')).toHaveLength(2)
+  expect(container.querySelectorAll('[data-mark="area"]')).toHaveLength(1)
+})
+
+test('hovering shows a crosshair and a tooltip formatted by unit', () => {
+  const { container } = render(<TimeSeriesChart label="Test" unit="money" series={series} />)
+  fireEvent.mouseMove(container.firstElementChild!, { clientX: 0 })
+  const tip = screen.getByRole('tooltip')
+  expect(tip.textContent).toContain('Alpha: $10.00')
+  expect(tip.textContent).toContain('Beta: $1.00')
+  expect(container.querySelector('[data-crosshair]')).not.toBeNull()
+  fireEvent.mouseLeave(container.firstElementChild!)
+  expect(screen.queryByRole('tooltip')).toBeNull()
+})
+
+test('crosshair is controlled from outside and reports hovers', () => {
+  const onChange = vi.fn()
+  const { container } = render(<TimeSeriesChart label="Test" unit="count" series={series} crosshair={DAY} onCrosshairChange={onChange} />)
+  expect(screen.getByRole('tooltip').textContent).toContain('Alpha: 20')
+  fireEvent.mouseMove(container.firstElementChild!, { clientX: 0 })
+  expect(onChange).toHaveBeenCalledWith(0)
+  expect(screen.getByRole('tooltip').textContent).toContain('Alpha: 20') // stays controlled
+})
+
+test('time range limits the plotted points', () => {
+  const { container } = render(<TimeSeriesChart label="Test" unit="count" series={series} crosshair={2 * DAY} timeRange={[DAY, 2 * DAY]} />)
+  expect(container.querySelectorAll('[data-crosshair] circle')).toHaveLength(2)
+  expect(screen.getByRole('tooltip').textContent).toContain('Beta: 3')
+})
+
+test('log scale drops non-positive values', () => {
+  const { container } = render(
+    <TimeSeriesChart label="Test" unit="count" scale="log" series={[{ id: 'z', label: 'Z', points: [{ time: 0, value: 0 }, { time: 1, value: 5 }, { time: 2, value: 50 }] }]} />,
+  )
+  expect(container.querySelector('[data-series="z"] path')?.getAttribute('d')?.match(/L/g)).toHaveLength(1)
+})

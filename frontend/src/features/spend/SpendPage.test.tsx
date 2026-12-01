@@ -63,7 +63,7 @@ test("renders the cumulative chart from the API series", async () => {
   renderPage();
   const chart = await screen.findByRole("img", { name: /cumulative spend/i });
   expect(fetchMock).toHaveBeenCalledWith("/api/spend/series");
-  expect(chart.querySelectorAll("circle")).toHaveLength(2);
+  expect(chart.querySelectorAll("[data-series] path")).toHaveLength(1);
   expect(screen.getByText("$25.50", { selector: "strong" })).toBeTruthy(); // latest cumulative figure, to the cent
 });
 
@@ -139,14 +139,14 @@ test("marks each Feature's completion on the cumulative chart", async () => {
   renderPage();
   const chart = await screen.findByRole("img", { name: /cumulative spend/i });
   await screen.findByText(/#1 Spend tracking/, { selector: "title" });
-  expect(chart.querySelectorAll("[data-feature-marker]")).toHaveLength(1);
+  expect(chart.querySelectorAll("[data-chart-marker]")).toHaveLength(1);
 });
 
 test("still draws the chart, without markers, when Feature data is unavailable", async () => {
   stubSeries(series, { github_available: false, features: [] });
   render(<SpendPage />, { wrapper: AppProviders });
   const chart = await screen.findByRole("img", { name: /cumulative spend/i });
-  expect(chart.querySelectorAll("[data-feature-marker]")).toHaveLength(0);
+  expect(chart.querySelectorAll("[data-chart-marker]")).toHaveLength(0);
 });
 
 test("requests the Feature list once although the table, chart markers and re-attribute options all need it", async () => {
