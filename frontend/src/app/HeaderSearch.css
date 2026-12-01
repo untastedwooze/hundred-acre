@@ -1,0 +1,41 @@
+.header-search {
+  position: relative;
+  flex: 1 1 14rem;
+  max-width: 28rem;
+  min-width: 0;
+}
+
+.header-search input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.header-search ul {
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  z-index: 10;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: Canvas;
+  color: CanvasText;
+  border: 1px solid currentColor;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.header-search li {
+  padding: var(--space-sm) var(--space-md);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.header-search li[aria-selected='true'] {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
+.header-search li[role='presentation'] {
+  cursor: default;
+}

@@ -62,6 +62,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/market/securities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Securities
+         * @description Type-ahead search: Ticker prefix over current and historical Tickers, or a name substring. Best matches first.
+         */
+        get: operations["search_securities_api_market_securities_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/market/securities/{security_id}": {
         parameters: {
             query?: never;
@@ -422,6 +442,23 @@ export interface components {
             /** Type */
             type: string | null;
         };
+        /** SecuritySearchResult */
+        SecuritySearchResult: {
+            /** Active */
+            active: boolean;
+            /** Matched Ticker */
+            matched_ticker: string | null;
+            /** Name */
+            name: string | null;
+            /** Provisional */
+            provisional: boolean;
+            /** Security Id */
+            security_id: number;
+            /** Ticker */
+            ticker: string | null;
+            /** Type */
+            type: string | null;
+        };
         /** SeriesPoint */
         SeriesPoint: {
             /** Dollars */
@@ -635,6 +672,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VintageReport"];
+                };
+            };
+        };
+    };
+    search_securities_api_market_securities_get: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecuritySearchResult"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
