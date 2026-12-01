@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
+import { ChartGroup } from '@/kit/charts'
 import SpendBadge from '@/kit/SpendBadge'
 import { useFactorExposures, type Model } from './queries'
 import { AlphaChart, FactorExposureChart, LatestExposuresChart, RSquaredChart } from './RollingCharts'
@@ -52,6 +53,7 @@ export default function FactorExposuresPage() {
       {data && data.series.length === 0 && <p>{data.message}</p>}
       {latest && <LatestExposuresChart windowEnd={latest.window_end} exposures={latest.betas.map((b) => ({ factor: b.factor, value: b.value }))} />}
       {data && data.series.length > 0 && (
+        <ChartGroup>
         <section className="columns">
           {factors.map((f, i) => (
             <FactorExposureChart
@@ -63,6 +65,7 @@ export default function FactorExposuresPage() {
           <AlphaChart points={data.series.map((p) => ({ date: p.window_end, value: p.alpha }))} />
           <RSquaredChart points={data.series.map((p) => ({ date: p.window_end, value: p.r_squared }))} />
         </section>
+        </ChartGroup>
       )}
       {data && <p>{data.attribution}</p>}
     </>

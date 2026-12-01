@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import { TimeSeriesChart } from '@/kit/charts'
+import { ChartGroup, TimeSeriesChart } from '@/kit/charts'
 
 const DAY = 86_400_000
 const series = [
@@ -151,4 +151,44 @@ test('the last visible series cannot be hidden', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Alpha' }))
   fireEvent.click(screen.getByRole('button', { name: 'Beta' }))
   expect(screen.getByRole('button', { name: 'Beta' }).getAttribute('aria-pressed')).toBe('true')
+})
+
+const ptsOnly = [{ id: 'p', label: 'P', points: [{ time: 0, value: 1 }, { time: DAY, value: 2 }, { time: 2 * DAY, value: 3 }] }]
+const chartOf = (name: string) => screen.getByRole('img', { name }).parentElement!
+
+test('linked charts in a group share the crosshair; unlinked ones stay independent', () => {
+  render(
+    <ChartGroup>
+      <TimeSeriesChart label="One" unit="count" series={ptsOnly} linked />
+      <TimeSeriesChart label="Two" unit="count" series={ptsOnly} linked />
+      <TimeSeriesChart label="Alone" unit="count" series={ptsOnly} />
+    </ChartGroup>,
+  )
+  fireEvent.mouseMove(chartOf('One'), { clientX: 0 })
+  expect(chartOf('One').querySelector('[data-crosshair]')).not.toBeNull()
+  expect(chartOf('Two').querySelector('[data-crosshair]')).not.toBeNull()
+  expect(chartOf('Alone').querySelector('[data-crosshair]')).toBeNull()
+  fireEvent.mouseLeave(chartOf('One'))
+  expect(chartOf('Two').querySelector('[data-crosshair]')).toBeNull()
+})
+
+test('linked charts share the time range; double-click resets all', () => {
+  render(
+    <ChartGroup>
+      <TimeSeriesChart label="One" unit="count" series={ptsOnly} linked />
+      <TimeSeriesChart label="Two" unit="count" series={ptsOnly} linked />
+    </ChartGroup>,
+  )
+  fireEvent.wheel(chartOf('One'), { deltaY: -200, clientX: 300 })
+  const from = chartOf('Two').getAttribute('data-range-from')
+  expect(from).toBe(chartOf('One').getAttribute('data-range-from'))
+  expect(Number(from)).toBeGreaterThan(0)
+  fireEvent.doubleClick(chartOf('Two'))
+  expect(chartOf('One').getAttribute('data-range-from')).toBe('0')
+})
+
+test('a linked chart outside any group behaves independently', () => {
+  const { container } = render(<TimeSeriesChart label="Test" unit="count" series={ptsOnly} linked />)
+  fireEvent.mouseMove(container.firstElementChild!, { clientX: 0 })
+  expect(container.querySelector('[data-crosshair]')).not.toBeNull()
 })
