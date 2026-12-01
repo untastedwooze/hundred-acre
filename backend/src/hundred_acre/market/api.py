@@ -92,6 +92,44 @@ class SecurityDetail(BaseModel):
     delisting: DelistingDetail | None
 
 
+class SecuritySearchResult(BaseModel):
+    security_id: int
+    ticker: str | None  # the current Ticker
+    matched_ticker: str | None  # the Ticker that matched, when it is not the current one
+    name: str | None
+    type: str | None
+    active: bool
+    provisional: bool
+
+
+SEARCH_LIMIT = 10
+
+# Per Security, its best match: exact Ticker (0), current-Ticker prefix (1), historical-Ticker prefix (2), name (3).
+_SEARCH_SQL = text(
+    """
+    WITH cur AS (
+        SELECT DISTINCT ON (security_id) security_id, ticker, valid_to FROM ticker_periods
+        ORDER BY security_id, valid_from DESC NULLS LAST
+    ), hits AS (
+        SELECT p.security_id, p.ticker AS matched,
+               CASE WHEN upper(p.ticker) = upper(:q) THEN 0 WHEN p.ticker = c.ticker THEN 1 ELSE 2 END AS rank,
+               COALESCE(p.valid_to, CAST('infinity' AS date)) AS recency
+        FROM ticker_periods p JOIN cur c USING (security_id) WHERE p.ticker ILIKE :prefix ESCAPE '\\'
+        UNION ALL
+        SELECT s.security_id, NULL, 3, COALESCE(c.valid_to, CAST('infinity' AS date))
+        FROM securities s LEFT JOIN issuers i ON i.cik = s.issuer_cik LEFT JOIN cur c ON c.security_id = s.security_id
+        WHERE s.name ILIKE :infix ESCAPE '\\' OR i.name ILIKE :infix ESCAPE '\\'
+    ), best AS (
+        SELECT DISTINCT ON (security_id) * FROM hits ORDER BY security_id, rank, recency DESC
+    )
+    SELECT s.security_id, c.ticker, CASE WHEN b.matched IS DISTINCT FROM c.ticker THEN b.matched END AS matched_ticker,
+           s.name, s.type, (c.ticker IS NOT NULL AND c.valid_to IS NULL) AS active, NOT s.verified AS provisional
+    FROM best b JOIN securities s USING (security_id) LEFT JOIN cur c USING (security_id)
+    ORDER BY b.rank, (c.ticker IS NOT NULL AND c.valid_to IS NULL) DESC, b.recency DESC, s.security_id DESC LIMIT :limit
+    """
+)
+
+
 @lru_cache
 def get_market_engine() -> Engine:
     return create_engine(market_database_url())
@@ -117,6 +155,18 @@ def resolve_ticker(ticker: str, on: date | None = None, engine: Engine = Depends
     if security_id is None:
         raise HTTPException(404, f"unknown Ticker {ticker!r} on {on}")
     return {"ticker": ticker, "security_id": security_id, "on": str(on)}
+
+
+@router.get("/securities", response_model=list[SecuritySearchResult])
+def search_securities(q: str = "", engine: Engine = Depends(get_market_engine)) -> list[dict]:
+    """Type-ahead search: Ticker prefix over current and historical Tickers, or a name substring. Best matches first."""
+    q = q.strip()
+    if not q:
+        return []
+    escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    with engine.connect() as conn:
+        rows = conn.execute(_SEARCH_SQL, {"q": q, "prefix": f"{escaped}%", "infix": f"%{escaped}%", "limit": SEARCH_LIMIT})
+        return [dict(r._mapping) for r in rows]
 
 
 @router.get("/securities/{security_id}", response_model=SecurityDetail)
