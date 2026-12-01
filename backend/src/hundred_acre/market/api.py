@@ -71,14 +71,17 @@ class TickerHistoryEntry(BaseModel):
     start: str | None  # the day it began trading under this Ticker; null if before recorded history
 
 
-class DelistingDetail(BaseModel):
-    day: str  # last trading day
+class DelistingOutcome(BaseModel):
     outcome: Literal["cash", "conversion", "worthless"]
     cash_per_share: float | None
     target_security_id: int | None
     target_ticker: str | None  # the target Security's current Ticker
     ratio: float | None
     assumed: bool  # not confirmed by hand
+
+
+class DelistingDetail(DelistingOutcome):
+    day: str  # last trading day
 
 
 class SecurityDetail(BaseModel):
@@ -105,9 +108,16 @@ class SecuritySearchResult(BaseModel):
 
 SEARCH_LIMIT = 10
 
+_CURRENT_TICKER = (
+    "(SELECT ticker FROM ticker_periods WHERE security_id = {col} ORDER BY valid_from DESC NULLS LAST LIMIT 1)"
+)
+
+# A Security is active while it trades under its current Ticker and has no Delisting.
+_NO_DELISTING = "NOT EXISTS (SELECT 1 FROM delistings dl WHERE dl.security_id = s.security_id)"
+
 # Per Security, its best match: exact Ticker (0), current-Ticker prefix (1), historical-Ticker prefix (2), name (3).
 _SEARCH_SQL = text(
-    """
+    f"""
     WITH cur AS (
         SELECT DISTINCT ON (security_id) security_id, ticker, valid_to FROM ticker_periods
         ORDER BY security_id, valid_from DESC NULLS LAST
@@ -124,9 +134,9 @@ _SEARCH_SQL = text(
         SELECT DISTINCT ON (security_id) * FROM hits ORDER BY security_id, rank, recency DESC
     )
     SELECT s.security_id, c.ticker, CASE WHEN b.matched IS DISTINCT FROM c.ticker THEN b.matched END AS matched_ticker,
-           s.name, s.type, (c.ticker IS NOT NULL AND c.valid_to IS NULL) AS active, NOT s.verified AS provisional
+           s.name, s.type, (c.ticker IS NOT NULL AND c.valid_to IS NULL AND {_NO_DELISTING}) AS active, NOT s.verified AS provisional
     FROM best b JOIN securities s USING (security_id) LEFT JOIN cur c USING (security_id)
-    ORDER BY b.rank, (c.ticker IS NOT NULL AND c.valid_to IS NULL) DESC, b.recency DESC, s.security_id DESC LIMIT :limit
+    ORDER BY b.rank, (c.ticker IS NOT NULL AND c.valid_to IS NULL AND {_NO_DELISTING}) DESC, b.recency DESC, s.security_id DESC LIMIT :limit
     """
 )
 
@@ -184,6 +194,29 @@ def search_securities(q: str = "", engine: Engine = Depends(get_market_engine)) 
         return [dict(r._mapping) for r in rows]
 
 
+def _require_security(conn, security_id: int) -> None:
+    if conn.execute(text("SELECT 1 FROM securities WHERE security_id = :id"), {"id": security_id}).first() is None:
+        raise HTTPException(404, f"unknown Security {security_id}")
+
+
+def _delisting(conn, security_id: int) -> dict | None:
+    """A Security's Delisting as DelistingAction fields minus `kind` (its last trading day is `date`), or None."""
+    d = conn.execute(
+        text(
+            "SELECT delisted_on, outcome, cash_per_share, target_security_id, ratio, assumed, "
+            f"{_CURRENT_TICKER.format(col='target_security_id')} AS target_ticker "
+            "FROM delistings WHERE security_id = :s"
+        ),
+        {"s": security_id},
+    ).first()
+    if d is None:
+        return None
+    return {
+        "date": str(d.delisted_on), "outcome": d.outcome, "cash_per_share": d.cash_per_share,
+        "target_security_id": d.target_security_id, "target_ticker": d.target_ticker, "ratio": d.ratio, "assumed": d.assumed,
+    }
+
+
 @router.get("/securities/{security_id}", response_model=SecurityDetail)
 def security_detail(security_id: int, engine: Engine = Depends(get_market_engine)) -> dict:
     """Who a Security is: current Ticker, name, type, Issuer, and whether it is active or Provisional."""
@@ -203,24 +236,12 @@ def security_detail(security_id: int, engine: Engine = Depends(get_market_engine
             text("SELECT ticker, valid_from FROM ticker_periods WHERE security_id = :id ORDER BY valid_from NULLS FIRST, period_id"),
             {"id": security_id},
         ).all()
-        d = conn.execute(
-            text(
-                "SELECT d.delisted_on, d.outcome, d.cash_per_share, d.target_security_id, d.ratio, d.assumed, "
-                "(SELECT ticker FROM ticker_periods WHERE security_id = d.target_security_id "
-                "ORDER BY valid_from DESC NULLS LAST LIMIT 1) AS target_ticker "
-                "FROM delistings d WHERE d.security_id = :id"
-            ),
-            {"id": security_id},
-        ).one_or_none()
-    delisting = None if d is None else {
-        "day": str(d.delisted_on), "outcome": d.outcome, "cash_per_share": d.cash_per_share,
-        "target_security_id": d.target_security_id, "target_ticker": d.target_ticker, "ratio": d.ratio, "assumed": d.assumed,
-    }
+        delisting = _delisting(conn, security_id)
     return {
         "security_id": row.security_id, "ticker": row.ticker, "name": row.name, "type": row.type, "issuer": row.issuer,
-        "active": row.ticker is not None and row.valid_to is None, "provisional": not row.verified,
+        "active": row.ticker is not None and row.valid_to is None and delisting is None, "provisional": not row.verified,
         "ticker_history": [{"ticker": h.ticker, "start": None if h.valid_from is None else str(h.valid_from)} for h in history],
-        "delisting": delisting,
+        "delisting": None if delisting is None else {"day": delisting.pop("date"), **delisting},
     }
 
 
@@ -236,8 +257,7 @@ def daily_bars(
 ) -> dict:
     """A Security's full Daily Bar history on a Price Basis (volume is always split-adjusted), plus missing trading days."""
     with engine.connect() as conn:
-        if conn.execute(text("SELECT 1 FROM securities WHERE security_id = :id"), {"id": security_id}).first() is None:
-            raise HTTPException(404, f"unknown Security {security_id}")
+        _require_security(conn, security_id)
     df = read_bars(lake, [security_id], date.min, date.max, columns=_BAR_FIELDS, basis="none" if basis == "unadjusted" else basis)
     if basis == "unadjusted" and df.height:
         df = df.with_columns(read_bars(lake, [security_id], date.min, date.max, columns=["volume"], basis="split")["volume"])
@@ -310,36 +330,24 @@ class SpinoffAction(BaseModel):
     role: Literal["parent", "child"]  # what this Security is in the spinoff
 
 
-class DelistingAction(BaseModel):
+class DelistingAction(DelistingOutcome):
     kind: Literal["delisting"] = "delisting"
     date: str  # last trading day
-    outcome: Literal["cash", "conversion", "worthless"]
-    cash_per_share: float | None
-    target_security_id: int | None
-    target_ticker: str | None
-    ratio: float | None
-    assumed: bool
 
 
 CorporateActionRow = Annotated[
     SplitAction | DividendAction | SpinoffAction | DelistingAction, Field(discriminator="kind")
 ]
 
-_CURRENT_TICKER = (
-    "(SELECT ticker FROM ticker_periods WHERE security_id = {col} ORDER BY valid_from DESC NULLS LAST LIMIT 1)"
-)
-
-
 @router.get("/securities/{security_id}/corporate-actions", response_model=list[CorporateActionRow])
 def security_corporate_actions(security_id: int, engine: Engine = Depends(get_market_engine)) -> list[dict]:
     """A Security's current-revision Corporate Actions, newest first: splits, dividends, spinoffs and its Delisting."""
     with engine.connect() as conn:
-        if conn.execute(text("SELECT 1 FROM securities WHERE security_id = :s"), {"s": security_id}).first() is None:
-            raise HTTPException(404, f"unknown Security {security_id}")
+        _require_security(conn, security_id)
         revisions = conn.execute(
             text(
                 "SELECT r.kind, r.action_date, r.split_from, r.split_to, r.cash_amount, r.dividend_type "
-                "FROM corporate_action_revisions r WHERE r.security_id = :s AND r.revision = "
+                "FROM corporate_action_revisions r WHERE r.security_id = :s AND r.kind IN ('split', 'dividend') AND r.revision = "
                 "(SELECT max(revision) FROM corporate_action_revisions x WHERE x.kind = r.kind AND x.source_key = r.source_key)"
             ),
             {"s": security_id},
@@ -353,20 +361,13 @@ def security_corporate_actions(security_id: int, engine: Engine = Depends(get_ma
             ),
             {"s": security_id},
         ).all()
-        delisting = conn.execute(
-            text(
-                "SELECT delisted_on, outcome, cash_per_share, target_security_id, ratio, assumed, "
-                f"{_CURRENT_TICKER.format(col='target_security_id')} AS target_ticker "
-                "FROM delistings WHERE security_id = :s"
-            ),
-            {"s": security_id},
-        ).first()
+        delisting = _delisting(conn, security_id)
 
     rows: list[dict] = []
     for r in revisions:
         if r.kind == "split":
             rows.append({"kind": "split", "date": str(r.action_date), "split_from": r.split_from, "split_to": r.split_to})
-        else:
+        elif r.kind == "dividend":
             rows.append({"kind": "dividend", "date": str(r.action_date), "cash_amount": r.cash_amount, "dividend_type": r.dividend_type})
     for s in spinoffs:
         is_parent = s.parent_security_id == security_id
@@ -376,9 +377,5 @@ def security_corporate_actions(security_id: int, engine: Engine = Depends(get_ma
             "other_ticker": s.child_ticker if is_parent else s.parent_ticker,
         })
     if delisting is not None:
-        rows.append({
-            "kind": "delisting", "date": str(delisting.delisted_on), "outcome": delisting.outcome,
-            "cash_per_share": delisting.cash_per_share, "target_security_id": delisting.target_security_id,
-            "target_ticker": delisting.target_ticker, "ratio": delisting.ratio, "assumed": delisting.assumed,
-        })
+        rows.append({"kind": "delisting", **delisting})
     return sorted(rows, key=lambda row: row["date"], reverse=True)

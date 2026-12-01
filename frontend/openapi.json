@@ -213,13 +213,13 @@
           }
         },
         "required": [
-          "date",
           "outcome",
           "cash_per_share",
           "target_security_id",
           "target_ticker",
           "ratio",
-          "assumed"
+          "assumed",
+          "date"
         ],
         "title": "DelistingAction",
         "type": "object"
@@ -289,13 +289,13 @@
           }
         },
         "required": [
-          "day",
           "outcome",
           "cash_per_share",
           "target_security_id",
           "target_ticker",
           "ratio",
-          "assumed"
+          "assumed",
+          "day"
         ],
         "title": "DelistingDetail",
         "type": "object"

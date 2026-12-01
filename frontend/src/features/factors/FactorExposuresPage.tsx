@@ -13,6 +13,12 @@ export default function FactorExposuresPage() {
   const [params, setParams] = useSearchParams()
   const ticker = params.get('ticker')?.trim().toUpperCase() || null
   const [input, setInput] = useState(ticker ?? '')
+  // Back/forward changes the URL's ticker: the input follows it.
+  const [seen, setSeen] = useState(ticker)
+  if (seen !== ticker) {
+    setSeen(ticker)
+    setInput(ticker ?? '')
+  }
   const [model, setModel] = useState<Model>('ff6')
   const query = useFactorExposures(ticker, model)
 

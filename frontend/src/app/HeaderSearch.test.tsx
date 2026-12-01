@@ -1,28 +1,15 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
+import { renderAt, stubApi } from "@/features/security/testing";
 import App from "@/app/App";
-import { AppProviders } from "@/kit/testing";
 
 afterEach(() => vi.unstubAllGlobals());
 
-const json = (body: unknown) => ({ ok: true, status: 200, json: async () => body });
 const hit = (id: number, ticker: string, name: string, extra: object = {}) => ({
   security_id: id, ticker, matched_ticker: null, name, type: "common_stock", active: true, provisional: false, ...extra,
 });
 
-function stub(results: (q: string) => unknown[]) {
-  const fetchMock = vi.fn((url: string) => {
-    if (url.startsWith("/api/market/securities?"))
-      return Promise.resolve(json(results(new URL(url, "http://x").searchParams.get("q") ?? "")));
-    if (url.includes("/daily-bars")) return Promise.resolve(json({ bars: [], gaps: [] }));
-    if (url.endsWith("/corporate-actions")) return Promise.resolve(json([]));
-    if (url.startsWith("/api/market/securities/"))
-      return Promise.resolve(json({ security_id: 7, ticker: "META", name: "Meta", type: "common_stock", issuer: null, active: true, provisional: false, ticker_history: [], delisting: null }));
-    return Promise.resolve(json({ dollars: "1", unpriced_messages: 0 }));
-  });
-  vi.stubGlobal("fetch", fetchMock);
-  return fetchMock;
-}
+const stub = (results: (q: string) => unknown[]) => stubApi({ search: results });
 
 const searchCalls = (fetchMock: ReturnType<typeof stub>) =>
   fetchMock.mock.calls.filter(([u]) => String(u).startsWith("/api/market/securities?"));
@@ -32,7 +19,7 @@ async function findOptions() {
 }
 
 function renderApp() {
-  render(<AppProviders><App /></AppProviders>);
+  renderAt(<App />, "/");
   return screen.getByRole("combobox", { name: /search securities/i });
 }
 const type = (box: HTMLElement, value: string) => fireEvent.change(box, { target: { value } });
@@ -96,6 +83,29 @@ test("Enter with exactly one exact Ticker match opens that Security", async () =
   fireEvent.keyDown(box, { key: "ArrowDown" }); // highlight moves off the exact match
   fireEvent.keyDown(box, { key: "Enter" });
   expect(await screen.findByRole("heading", { name: /META/ })).toBeTruthy();
+});
+
+test("Enter before results arrive opens nothing, and works once they do", async () => {
+  stub(() => [hit(7, "META", "Meta")]);
+  const box = renderApp();
+  type(box, "meta");
+  fireEvent.keyDown(box, { key: "Enter" }); // the debounce has not fired: no results yet
+  expect(screen.queryByRole("heading", { name: /META/ })).toBeNull();
+  expect(screen.queryByRole("listbox")).toBeNull();
+  await findOptions();
+  fireEvent.keyDown(box, { key: "Enter" });
+  expect(await screen.findByRole("heading", { name: /META/ })).toBeTruthy();
+});
+
+test("Enter while the text has moved on from the shown results opens nothing", async () => {
+  stub((q) => (q === "me" ? [hit(1, "ME", "Me Co")] : [hit(7, "META", "Meta")]));
+  const box = renderApp();
+  type(box, "me");
+  await findOptions();
+  type(box, "met"); // results for "me" are stale until the new term settles
+  fireEvent.keyDown(box, { key: "Enter" });
+  expect(screen.queryByRole("option", { name: /Me Co/ })).toBeNull();
+  expect(screen.queryByRole("heading", { name: /^ME$/ })).toBeNull();
 });
 
 test("shows a no-matches message", async () => {

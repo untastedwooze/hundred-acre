@@ -1,37 +1,27 @@
 import { Link, useParams } from 'react-router-dom'
 import { ApiError } from '@/kit/api/client'
+import type { components } from '@/kit/api/schema'
+import { formatSecurityType } from '@/kit/formatters'
 import QueryStatus from '@/kit/QueryStatus'
 import SpendBadge from '@/kit/SpendBadge'
+import DelistingOutcome from './DelistingOutcome'
 import PriceHistory from './PriceHistory'
 import CorporateActions from './CorporateActions'
 import { useSecurity } from './queries'
 
-const label = (type: string | null) => (type ? type.replace(/_/g, ' ') : 'unknown type')
+type SecurityDetail = components['schemas']['SecurityDetail']
 
-type DelistingDetail = NonNullable<NonNullable<ReturnType<typeof useSecurity>['data']>['delisting']>
+/** Delisted follows the Delisting data; a Security that stopped trading with none recorded is only Inactive. */
+const status = (security: SecurityDetail) => (security.delisting ? 'Delisted' : security.active ? 'Active' : 'Inactive')
 
 /** The Delisting: the day trading ended and what holders got; an unconfirmed outcome is marked assumed. */
-function Delisting({ d }: { d: DelistingDetail }) {
-  const outcome =
-    d.outcome === 'cash' ? (
-      <>cash, {d.cash_per_share} per share</>
-    ) : d.outcome === 'conversion' ? (
-      <>
-        converted into{' '}
-        {d.target_security_id !== null ? (
-          <Link to={`/securities/${d.target_security_id}`}>{d.target_ticker ?? `Security ${d.target_security_id}`}</Link>
-        ) : (
-          'another Security'
-        )}{' '}
-        at {d.ratio} shares per share held
-      </>
-    ) : (
-      <>worthless</>
-    )
+function Delisting({ delisting }: { delisting: NonNullable<SecurityDetail['delisting']> }) {
   return (
     <section aria-label="Delisting">
-      <p>Delisted {d.day}</p>
-      <p>Outcome: {outcome}{d.assumed ? ' (assumed)' : ''}</p>
+      <p>Delisted {delisting.day}</p>
+      <p>
+        Outcome: <DelistingOutcome delisting={delisting} />
+      </p>
     </section>
   )
 }
@@ -53,31 +43,33 @@ export default function SecurityPage() {
   return (
     <>
       <QueryStatus query={query} loading="Loading Security…" unavailable="Security unavailable.">
-        {(s) => (
+        {(security) => (
           <header>
-            <h1>{s.ticker ?? `Security ${s.security_id}`}</h1>
-            <p>{s.name}</p>
+            <h1>{security.ticker ?? `Security ${security.security_id}`}</h1>
+            <p>{security.name}</p>
             <p>
-              {label(s.type)}
-              {s.issuer ? <> · Issuer: {s.issuer}</> : null}
+              {formatSecurityType(security.type)}
+              {security.issuer ? <> · Issuer: {security.issuer}</> : null}
               {' · '}
-              {s.active ? 'Active' : 'Delisted'}
+              {status(security)}
             </p>
-            {s.provisional ? (
+            {security.provisional ? (
               <p role="note">Provisional and unverified: this Security has not yet been matched to a Reference Record.</p>
             ) : null}
-            {s.ticker_history.length > 0 ? (
+            {security.ticker_history.length > 0 ? (
               <section aria-label="Ticker History">
                 <h2>Ticker History</h2>
                 <ol>
-                  {s.ticker_history.map((h) => (
-                    <li key={`${h.ticker}-${h.start}`}>{h.start ? `${h.ticker} from ${h.start}` : `${h.ticker} (earliest known)`}</li>
+                  {security.ticker_history.map((entry) => (
+                    <li key={`${entry.ticker}-${entry.start}`}>
+                      {entry.start ? `${entry.ticker} from ${entry.start}` : `${entry.ticker} (earliest known)`}
+                    </li>
                   ))}
                 </ol>
               </section>
             ) : null}
-            {s.delisting ? <Delisting d={s.delisting} /> : null}
-            {s.ticker ? <Link to={`/factors?ticker=${encodeURIComponent(s.ticker)}`}>Factor Exposures</Link> : null}
+            {security.delisting ? <Delisting delisting={security.delisting} /> : null}
+            {security.ticker ? <Link to={`/factors?ticker=${encodeURIComponent(security.ticker)}`}>Factor Exposures</Link> : null}
           </header>
         )}
       </QueryStatus>

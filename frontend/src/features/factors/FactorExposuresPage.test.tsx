@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { AppProviders } from "@/kit/testing";
 import { afterEach, expect, test, vi } from "vitest";
 import App from "@/app/App";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import FactorExposuresPage from "./FactorExposuresPage";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -176,6 +176,21 @@ test("entering a different Ticker updates the ticker query parameter", async () 
   search("bbb");
   await vi.waitFor(() => expect(screen.getByTestId("search").textContent).toBe("?ticker=BBB"));
   expect(fetchMock).toHaveBeenCalledWith("/api/market/factors/exposures?ticker=BBB&model=ff6");
+});
+
+function BackButton() {
+  const navigate = useNavigate();
+  return <button onClick={() => navigate(-1)}>back</button>;
+}
+
+test("the Ticker input follows the ticker parameter when history moves back", async () => {
+  const fetchMock = stub(() => exposures("ff6", FF6));
+  render(<AppProviders initialEntries={["/factors?ticker=AAA"]}><App /><BackButton /></AppProviders>);
+  await screen.findByRole("img", { name: /^UMD over time/ });
+  search("bbb");
+  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/market/factors/exposures?ticker=BBB&model=ff6"));
+  fireEvent.click(screen.getByRole("button", { name: "back" }));
+  await vi.waitFor(() => expect((screen.getByLabelText(/ticker/i) as HTMLInputElement).value).toBe("AAA"));
 });
 
 test("/factors with no parameter makes no exposures request", async () => {

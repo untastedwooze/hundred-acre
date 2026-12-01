@@ -46,11 +46,12 @@ After `npm run build`, `npm run budgets` gzips every JS chunk and checks groups 
 
 Budgets are measured baseline plus 10% headroom, rounded up to the next 1000 bytes (JS only, gzip, 2026-12-01):
 
-| group   | baseline (B) | budget (B) |
-| ------- | -----------: | ---------: |
-| shell   |       95,519 |    106,000 |
-| factors |       27,656 |     31,000 |
-| gallery |       52,315 |     58,000 |
-| spend   |       53,745 |     60,000 |
+| group    | baseline (B) | budget (B) |
+| -------- | -----------: | ---------: |
+| shell    |       97,392 |    108,000 |
+| factors  |       30,061 |     34,000 |
+| gallery  |       54,950 |     61,000 |
+| spend    |       56,266 |     62,000 |
+| security |       55,595 |     62,000 |
 
 Feature figures include the lazy kit chunks (charts, table) they pull in, so shared kit code counts toward each feature using it. To raise a budget deliberately, re-measure with `npm run budgets -- --json` and edit the file in the same PR.
