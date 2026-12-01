@@ -2,11 +2,24 @@
 import babel from '@rolldown/plugin-babel'
 import react, { reactCompilerPreset } from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
+import { themes } from './src/kit/theme/registry.ts'
+import { assertThemesValid } from './src/kit/theme/validate.ts'
+
+/** Fails the build when a registered theme misses the contrast or series-distinctness thresholds. */
+function validateThemes(): Plugin {
+  return {
+    name: 'validate-themes',
+    apply: 'build',
+    buildStart() {
+      assertThemesValid(themes)
+    },
+  }
+}
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), babel({ presets: [reactCompilerPreset()] })],
+  plugins: [validateThemes(), react(), babel({ presets: [reactCompilerPreset()] })],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
