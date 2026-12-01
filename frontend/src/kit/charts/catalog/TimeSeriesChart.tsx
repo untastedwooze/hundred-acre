@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { scaleLinear, scaleLog, scaleTime } from 'd3-scale'
 import { extent } from 'd3-array'
 import { formatBps, formatCount, formatDate, formatMoney, formatNumber, formatPercent } from '@/kit/formatters'
 import { XAxis, YAxis, type Margin } from '../primitives/axes'
 import { AreaMark, LineMark, type Curve } from '../primitives/marks'
 import { nearestPoint } from '../primitives/nearest'
+import { ExportButtons } from '../primitives/ExportButtons'
+import { seriesToCsv } from '../primitives/exportData'
 import { Tooltip } from '../primitives/Tooltip'
 import { useContainerWidth } from '../primitives/useContainerWidth'
 
@@ -70,6 +72,7 @@ export default function TimeSeriesChart({
   timeRange,
 }: TimeSeriesChartProps) {
   const { ref, width } = useContainerWidth()
+  const svgRef = useRef<SVGSVGElement>(null)
   const [innerCrosshair, setInnerCrosshair] = useState<number | null>(null)
   const controlled = crosshair !== undefined
   const cursor = controlled ? crosshair : innerCrosshair
@@ -127,7 +130,8 @@ export default function TimeSeriesChart({
 
   return (
     <div ref={ref} style={{ position: 'relative', width: '100%' }} onMouseMove={onMove} onMouseLeave={() => setCursor(null)}>
-      <svg role="img" aria-label={label} width={width} height={HEIGHT} viewBox={`0 0 ${width} ${HEIGHT}`} style={{ display: 'block' }}>
+      <ExportButtons label={label} csv={() => seriesToCsv(visible, unit, timeRange)} getSvg={() => svgRef.current} />
+      <svg ref={svgRef} role="img" aria-label={label} width={width} height={HEIGHT} viewBox={`0 0 ${width} ${HEIGHT}`} style={{ display: 'block' }}>
         <YAxis scale={y} margin={MARGIN} width={width} format={format} />
         <XAxis scale={x} margin={MARGIN} height={HEIGHT} width={width} />
         {markers.map((m) => {
