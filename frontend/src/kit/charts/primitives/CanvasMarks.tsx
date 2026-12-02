@@ -6,7 +6,10 @@ import type { Curve } from './marks'
 
 type Pt = { x: number; y: number }
 /** One series' marks, already in pixel space with theme colours resolved to plain values. */
-export type CanvasLayer = { id: string; points: Pt[]; color: string; mark: 'line' | 'area'; curve: Curve }
+export type CanvasLayer =
+  | { id: string; points: Pt[]; color: string; mark: 'line' | 'area'; curve: Curve }
+  /** Vertical bars from each point down (or up) to `baseline`, `barWidth` px wide. */
+  | { id: string; points: Pt[]; color: string; mark: 'bars'; barWidth: number; baseline: number }
 
 /** Draws dense series' marks on a canvas laid under the SVG frame. Colours must be real values (canvas cannot read CSS vars). */
 type Rect = { x: number; y: number; width: number; height: number }
@@ -29,6 +32,11 @@ export function CanvasMarks({ layers, width, height, baseline, clip }: { layers:
     ctx.rect(clip.x, clip.y, clip.width, clip.height)
     ctx.clip()
     for (const l of layers) {
+      if (l.mark === 'bars') {
+        ctx.fillStyle = l.color
+        for (const p of l.points) ctx.fillRect(p.x - l.barWidth / 2, Math.min(p.y, l.baseline), l.barWidth, Math.abs(l.baseline - p.y))
+        continue
+      }
       const curve = l.curve === 'step' ? curveStepAfter : curveLinear
       if (l.mark === 'area') {
         ctx.beginPath()

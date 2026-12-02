@@ -23,7 +23,7 @@ function valueAt(points: readonly Point[], time: number, curve: Curve): number |
  *    (the plot clips the overshoot) instead of stopping at the last sample inside;
  *  - `values`: the values to fit the value axis to: the inside points' plus the curve's value at each edge.
  */
-export function windowSeries(points: readonly Point[], from: number, to: number, curve: Curve) {
+export function windowSeries<P extends Point>(points: readonly P[], from: number, to: number, curve: Curve) {
   const i = byTime.left(points, from)
   const j = byTime.right(points, to)
   const inside = points.slice(i, j)

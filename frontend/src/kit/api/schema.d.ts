@@ -62,7 +62,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/market/securities/{ticker}": {
+    "/api/market/securities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Securities
+         * @description Type-ahead search: Ticker prefix over current and historical Tickers, or a name substring. Best matches first.
+         */
+        get: operations["search_securities_api_market_securities_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/market/securities/{security_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Security Detail
+         * @description Who a Security is: current Ticker, name, type, Issuer, and whether it is active or Provisional.
+         */
+        get: operations["security_detail_api_market_securities__security_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/market/securities/{security_id}/corporate-actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Security Corporate Actions
+         * @description A Security's current-revision Corporate Actions, newest first: splits, dividends, spinoffs and its Delisting.
+         */
+        get: operations["security_corporate_actions_api_market_securities__security_id__corporate_actions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/market/securities/{security_id}/daily-bars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Daily Bars
+         * @description A Security's full Daily Bar history on a Price Basis (volume is always split-adjusted), plus missing trading days.
+         */
+        get: operations["daily_bars_api_market_securities__security_id__daily_bars_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/market/tickers/{ticker}": {
         parameters: {
             query?: never;
             header?: never;
@@ -73,7 +153,7 @@ export interface paths {
          * Resolve Ticker
          * @description The Security a Ticker referred to on a date (default today).
          */
-        get: operations["resolve_ticker_api_market_securities__ticker__get"];
+        get: operations["resolve_ticker_api_market_tickers__ticker__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -250,6 +330,89 @@ export interface components {
             /** Value */
             value: number;
         };
+        /** DailyBarOut */
+        DailyBarOut: {
+            /** Close */
+            close: number;
+            /** Date */
+            date: string;
+            /** High */
+            high: number;
+            /** Low */
+            low: number;
+            /** Open */
+            open: number;
+            /** Volume */
+            volume: number;
+            /** Vwap */
+            vwap: number;
+        };
+        /** DailyBars */
+        DailyBars: {
+            /** Bars */
+            bars: components["schemas"]["DailyBarOut"][];
+            /** Gaps */
+            gaps: string[];
+        };
+        /** DelistingAction */
+        DelistingAction: {
+            /** Assumed */
+            assumed: boolean;
+            /** Cash Per Share */
+            cash_per_share: number | null;
+            /** Date */
+            date: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "delisting";
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "cash" | "conversion" | "worthless";
+            /** Ratio */
+            ratio: number | null;
+            /** Target Security Id */
+            target_security_id: number | null;
+            /** Target Ticker */
+            target_ticker: string | null;
+        };
+        /** DelistingDetail */
+        DelistingDetail: {
+            /** Assumed */
+            assumed: boolean;
+            /** Cash Per Share */
+            cash_per_share: number | null;
+            /** Day */
+            day: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "cash" | "conversion" | "worthless";
+            /** Ratio */
+            ratio: number | null;
+            /** Target Security Id */
+            target_security_id: number | null;
+            /** Target Ticker */
+            target_ticker: string | null;
+        };
+        /** DividendAction */
+        DividendAction: {
+            /** Cash Amount */
+            cash_amount: number;
+            /** Date */
+            date: string;
+            /** Dividend Type */
+            dividend_type: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "dividend";
+        };
         /** ExposurePoint */
         ExposurePoint: {
             /** Alpha */
@@ -385,6 +548,43 @@ export interface components {
             /** Ticker */
             ticker: string;
         };
+        /** SecurityDetail */
+        SecurityDetail: {
+            /** Active */
+            active: boolean;
+            delisting: components["schemas"]["DelistingDetail"] | null;
+            /** Issuer */
+            issuer: string | null;
+            /** Name */
+            name: string | null;
+            /** Provisional */
+            provisional: boolean;
+            /** Security Id */
+            security_id: number;
+            /** Ticker */
+            ticker: string | null;
+            /** Ticker History */
+            ticker_history: components["schemas"]["TickerHistoryEntry"][];
+            /** Type */
+            type: string | null;
+        };
+        /** SecuritySearchResult */
+        SecuritySearchResult: {
+            /** Active */
+            active: boolean;
+            /** Matched Ticker */
+            matched_ticker: string | null;
+            /** Name */
+            name: string | null;
+            /** Provisional */
+            provisional: boolean;
+            /** Security Id */
+            security_id: number;
+            /** Ticker */
+            ticker: string | null;
+            /** Type */
+            type: string | null;
+        };
         /** SeriesPoint */
         SeriesPoint: {
             /** Dollars */
@@ -439,6 +639,41 @@ export interface components {
             /** Unpriced Messages */
             unpriced_messages: number;
         };
+        /** SpinoffAction */
+        SpinoffAction: {
+            /** Date */
+            date: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "spinoff";
+            /** Other Security Id */
+            other_security_id: number;
+            /** Other Ticker */
+            other_ticker: string | null;
+            /** Ratio */
+            ratio: number;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "parent" | "child";
+        };
+        /** SplitAction */
+        SplitAction: {
+            /** Date */
+            date: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "split";
+            /** Split From */
+            split_from: number;
+            /** Split To */
+            split_to: number;
+        };
         /** StageSpend */
         StageSpend: {
             /** Dollars */
@@ -473,6 +708,13 @@ export interface components {
             github_available: boolean;
             /** Surface */
             surface: string;
+        };
+        /** TickerHistoryEntry */
+        TickerHistoryEntry: {
+            /** Start */
+            start: string | null;
+            /** Ticker */
+            ticker: string;
         };
         /** TotalSpend */
         TotalSpend: {
@@ -602,7 +844,133 @@ export interface operations {
             };
         };
     };
-    resolve_ticker_api_market_securities__ticker__get: {
+    search_securities_api_market_securities_get: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecuritySearchResult"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    security_detail_api_market_securities__security_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                security_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    security_corporate_actions_api_market_securities__security_id__corporate_actions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                security_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": (components["schemas"]["SplitAction"] | components["schemas"]["DividendAction"] | components["schemas"]["SpinoffAction"] | components["schemas"]["DelistingAction"])[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    daily_bars_api_market_securities__security_id__daily_bars_get: {
+        parameters: {
+            query?: {
+                basis?: "split" | "total_return" | "unadjusted";
+            };
+            header?: never;
+            path: {
+                security_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyBars"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resolve_ticker_api_market_tickers__ticker__get: {
         parameters: {
             query?: {
                 on?: string | null;

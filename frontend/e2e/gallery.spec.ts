@@ -22,7 +22,7 @@ for (const theme of themes) {
 
       await page.goto('/gallery')
       await expect(page.getByRole('link', { name: /Built for \$12\.50/ })).toBeVisible()
-      await expect(page.getByRole('img', { name: /Sample/ })).toHaveCount(6)
+      await expect(page.getByRole('img', { name: /Sample/ })).toHaveCount(8)
       // The dense sample keeps the main thread busy, so charts can lag their container's final width; snapshot only once settled.
       await expect
         .poll(() =>

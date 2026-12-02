@@ -75,6 +75,267 @@
         "title": "Beta",
         "type": "object"
       },
+      "DailyBarOut": {
+        "properties": {
+          "close": {
+            "title": "Close",
+            "type": "number"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "high": {
+            "title": "High",
+            "type": "number"
+          },
+          "low": {
+            "title": "Low",
+            "type": "number"
+          },
+          "open": {
+            "title": "Open",
+            "type": "number"
+          },
+          "volume": {
+            "title": "Volume",
+            "type": "number"
+          },
+          "vwap": {
+            "title": "Vwap",
+            "type": "number"
+          }
+        },
+        "required": [
+          "date",
+          "open",
+          "high",
+          "low",
+          "close",
+          "volume",
+          "vwap"
+        ],
+        "title": "DailyBarOut",
+        "type": "object"
+      },
+      "DailyBars": {
+        "properties": {
+          "bars": {
+            "items": {
+              "$ref": "#/components/schemas/DailyBarOut"
+            },
+            "title": "Bars",
+            "type": "array"
+          },
+          "gaps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Gaps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "bars",
+          "gaps"
+        ],
+        "title": "DailyBars",
+        "type": "object"
+      },
+      "DelistingAction": {
+        "properties": {
+          "assumed": {
+            "title": "Assumed",
+            "type": "boolean"
+          },
+          "cash_per_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cash Per Share"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "kind": {
+            "const": "delisting",
+            "default": "delisting",
+            "title": "Kind",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "cash",
+              "conversion",
+              "worthless"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ratio"
+          },
+          "target_security_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Security Id"
+          },
+          "target_ticker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Ticker"
+          }
+        },
+        "required": [
+          "outcome",
+          "cash_per_share",
+          "target_security_id",
+          "target_ticker",
+          "ratio",
+          "assumed",
+          "date"
+        ],
+        "title": "DelistingAction",
+        "type": "object"
+      },
+      "DelistingDetail": {
+        "properties": {
+          "assumed": {
+            "title": "Assumed",
+            "type": "boolean"
+          },
+          "cash_per_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cash Per Share"
+          },
+          "day": {
+            "title": "Day",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "cash",
+              "conversion",
+              "worthless"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ratio"
+          },
+          "target_security_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Security Id"
+          },
+          "target_ticker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Ticker"
+          }
+        },
+        "required": [
+          "outcome",
+          "cash_per_share",
+          "target_security_id",
+          "target_ticker",
+          "ratio",
+          "assumed",
+          "day"
+        ],
+        "title": "DelistingDetail",
+        "type": "object"
+      },
+      "DividendAction": {
+        "properties": {
+          "cash_amount": {
+            "title": "Cash Amount",
+            "type": "number"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "dividend_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dividend Type"
+          },
+          "kind": {
+            "const": "dividend",
+            "default": "dividend",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "cash_amount",
+          "dividend_type"
+        ],
+        "title": "DividendAction",
+        "type": "object"
+      },
       "ExposurePoint": {
         "properties": {
           "alpha": {
@@ -454,6 +715,167 @@
         "title": "ResolvedTicker",
         "type": "object"
       },
+      "SecurityDetail": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "delisting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DelistingDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "issuer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issuer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "provisional": {
+            "title": "Provisional",
+            "type": "boolean"
+          },
+          "security_id": {
+            "title": "Security Id",
+            "type": "integer"
+          },
+          "ticker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticker"
+          },
+          "ticker_history": {
+            "items": {
+              "$ref": "#/components/schemas/TickerHistoryEntry"
+            },
+            "title": "Ticker History",
+            "type": "array"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "required": [
+          "security_id",
+          "ticker",
+          "name",
+          "type",
+          "issuer",
+          "active",
+          "provisional",
+          "ticker_history",
+          "delisting"
+        ],
+        "title": "SecurityDetail",
+        "type": "object"
+      },
+      "SecuritySearchResult": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "matched_ticker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Ticker"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "provisional": {
+            "title": "Provisional",
+            "type": "boolean"
+          },
+          "security_id": {
+            "title": "Security Id",
+            "type": "integer"
+          },
+          "ticker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticker"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "required": [
+          "security_id",
+          "ticker",
+          "matched_ticker",
+          "name",
+          "type",
+          "active",
+          "provisional"
+        ],
+        "title": "SecuritySearchResult",
+        "type": "object"
+      },
       "SeriesPoint": {
         "properties": {
           "dollars": {
@@ -608,6 +1030,85 @@
         "title": "SpendSeries",
         "type": "object"
       },
+      "SpinoffAction": {
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "kind": {
+            "const": "spinoff",
+            "default": "spinoff",
+            "title": "Kind",
+            "type": "string"
+          },
+          "other_security_id": {
+            "title": "Other Security Id",
+            "type": "integer"
+          },
+          "other_ticker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Ticker"
+          },
+          "ratio": {
+            "title": "Ratio",
+            "type": "number"
+          },
+          "role": {
+            "enum": [
+              "parent",
+              "child"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "other_security_id",
+          "other_ticker",
+          "ratio",
+          "role"
+        ],
+        "title": "SpinoffAction",
+        "type": "object"
+      },
+      "SplitAction": {
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "kind": {
+            "const": "split",
+            "default": "split",
+            "title": "Kind",
+            "type": "string"
+          },
+          "split_from": {
+            "title": "Split From",
+            "type": "number"
+          },
+          "split_to": {
+            "title": "Split To",
+            "type": "number"
+          }
+        },
+        "required": [
+          "date",
+          "split_from",
+          "split_to"
+        ],
+        "title": "SplitAction",
+        "type": "object"
+      },
       "StageSpend": {
         "properties": {
           "dollars": {
@@ -704,6 +1205,31 @@
           "feature"
         ],
         "title": "SurfaceSpend",
+        "type": "object"
+      },
+      "TickerHistoryEntry": {
+        "properties": {
+          "start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "start"
+        ],
+        "title": "TickerHistoryEntry",
         "type": "object"
       },
       "TotalSpend": {
@@ -971,10 +1497,216 @@
         "summary": "Factor Vintage"
       }
     },
-    "/api/market/securities/{ticker}": {
+    "/api/market/securities": {
+      "get": {
+        "description": "Type-ahead search: Ticker prefix over current and historical Tickers, or a name substring. Best matches first.",
+        "operationId": "search_securities_api_market_securities_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SecuritySearchResult"
+                  },
+                  "title": "Response Search Securities Api Market Securities Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search Securities"
+      }
+    },
+    "/api/market/securities/{security_id}": {
+      "get": {
+        "description": "Who a Security is: current Ticker, name, type, Issuer, and whether it is active or Provisional.",
+        "operationId": "security_detail_api_market_securities__security_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "security_id",
+            "required": true,
+            "schema": {
+              "title": "Security Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecurityDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Security Detail"
+      }
+    },
+    "/api/market/securities/{security_id}/corporate-actions": {
+      "get": {
+        "description": "A Security's current-revision Corporate Actions, newest first: splits, dividends, spinoffs and its Delisting.",
+        "operationId": "security_corporate_actions_api_market_securities__security_id__corporate_actions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "security_id",
+            "required": true,
+            "schema": {
+              "title": "Security Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "discriminator": {
+                      "mapping": {
+                        "delisting": "#/components/schemas/DelistingAction",
+                        "dividend": "#/components/schemas/DividendAction",
+                        "spinoff": "#/components/schemas/SpinoffAction",
+                        "split": "#/components/schemas/SplitAction"
+                      },
+                      "propertyName": "kind"
+                    },
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/SplitAction"
+                      },
+                      {
+                        "$ref": "#/components/schemas/DividendAction"
+                      },
+                      {
+                        "$ref": "#/components/schemas/SpinoffAction"
+                      },
+                      {
+                        "$ref": "#/components/schemas/DelistingAction"
+                      }
+                    ]
+                  },
+                  "title": "Response Security Corporate Actions Api Market Securities  Security Id  Corporate Actions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Security Corporate Actions"
+      }
+    },
+    "/api/market/securities/{security_id}/daily-bars": {
+      "get": {
+        "description": "A Security's full Daily Bar history on a Price Basis (volume is always split-adjusted), plus missing trading days.",
+        "operationId": "daily_bars_api_market_securities__security_id__daily_bars_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "security_id",
+            "required": true,
+            "schema": {
+              "title": "Security Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "basis",
+            "required": false,
+            "schema": {
+              "default": "split",
+              "enum": [
+                "split",
+                "total_return",
+                "unadjusted"
+              ],
+              "title": "Basis",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyBars"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Daily Bars"
+      }
+    },
+    "/api/market/tickers/{ticker}": {
       "get": {
         "description": "The Security a Ticker referred to on a date (default today).",
-        "operationId": "resolve_ticker_api_market_securities__ticker__get",
+        "operationId": "resolve_ticker_api_market_tickers__ticker__get",
         "parameters": [
           {
             "in": "path",

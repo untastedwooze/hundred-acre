@@ -51,7 +51,8 @@
   gap: var(--space-xs);
   justify-content: flex-end;
 }
-.kit-chart-export button {
+.kit-chart-export button,
+.kit-chart-presets button {
   background: var(--surface-raised);
   color: var(--text-body);
   border: 1px solid var(--surface-border);
@@ -62,4 +63,23 @@
 }
 .kit-figure {
   margin: 0;
+}
+.kit-chart-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 12rem;
+  color: var(--tone-muted);
+  border: 1px dashed var(--surface-border);
+  border-radius: var(--radius-md);
+}
+.kit-chart-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin-top: var(--space-sm);
+}
+.kit-chart-presets button[aria-pressed='true'] {
+  border-color: var(--tone-accent);
+  color: var(--tone-accent);
 }

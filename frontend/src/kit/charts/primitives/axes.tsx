@@ -4,10 +4,10 @@ import { chartGeometry as geo } from './geometry'
 export type Margin = { top: number; right: number; bottom: number; left: number }
 const label = { fill: 'var(--chart-axis-label)', style: { fontSize: 'var(--font-size-sm)' } } as const
 
-export function YAxis({ scale, margin, width, format }: { scale: ScaleLinear<number, number> | ScaleLogarithmic<number, number>; margin: Margin; width: number; format: (v: number) => string }) {
+export function YAxis({ scale, margin, width, format, ticks = 4 }: { scale: ScaleLinear<number, number> | ScaleLogarithmic<number, number>; margin: Margin; width: number; format: (v: number) => string; ticks?: number }) {
   return (
     <g data-axis="y">
-      {scale.ticks(4).map((v) => (
+      {scale.ticks(ticks).map((v) => (
         <g key={v}>
           <line x1={margin.left} x2={width - margin.right} y1={scale(v)} y2={scale(v)} stroke="var(--chart-grid)" />
           <text x={margin.left - geo.axis.yLabelGap} y={scale(v)} textAnchor="end" dominantBaseline="middle" {...label}>

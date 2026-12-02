@@ -32,3 +32,14 @@ export function divergingToCsv(data: { id: string; label: string; value: number 
   const lines = [['Label', 'Value'], ...data.map((d) => [d.label, formatValue(unit, d.value)])]
   return lines.map((l) => l.map(cell).join(',')).join('\r\n') + '\r\n'
 }
+
+export type Bar = { date: string; open: number; high: number; low: number; close: number; volume: number; vwap: number }
+
+/** CSV of Bars, one row per day: a Date column, then prices formatted by unit and volume as a count. */
+export function barsToCsv(bars: Bar[], unit: NumericUnit): string {
+  const lines = [['Date', 'Open', 'High', 'Low', 'Close', 'Volume', 'VWAP']]
+  for (const b of bars) {
+    lines.push([b.date, ...[b.open, b.high, b.low, b.close].map((v) => formatValue(unit, v)), formatValue('count', b.volume), formatValue(unit, b.vwap)])
+  }
+  return lines.map((l) => l.map(cell).join(',')).join('\r\n') + '\r\n'
+}

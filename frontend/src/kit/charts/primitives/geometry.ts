@@ -25,6 +25,8 @@ export const chartGeometry = {
     labelPad: 16,
   },
   tooltip: { top: 8, gap: 12 },
+  /** PriceChart's two stacked panes: price line above, volume bars below, with a gap between. */
+  price: { priceHeight: 200, volumeHeight: 64, paneGap: 16, maxBarWidth: 24 },
   diverging: {
     row: 28,
     bar: 16,
