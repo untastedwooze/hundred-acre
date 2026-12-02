@@ -7,7 +7,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import Engine, create_engine, text
 
-from hundred_acre.market.adjustments import backfill_corporate_actions, rebuild_adjustment_factors, sync_corporate_actions
+from hundred_acre.market.adjustments import backfill_corporate_actions, corporate_actions_lock, rebuild_adjustment_factors, sync_corporate_actions
 from hundred_acre.market.db import create_and_migrate, market_database_url
 from hundred_acre.market.delistings import sync_delistings
 from hundred_acre.market.factors.cli import add_parser as factors_add_parser, run as factors_run
@@ -130,12 +130,13 @@ def main(argv: list[str] | None = None, *, source: MarketDataSource | None = Non
             print(f"loaded {result.bars_written} daily bars for {args.as_of}")
             for d in result.calendar_disagreements:
                 print(f"market: trading calendar disagrees with Massive on {d.date}: Massive {d.massive_status}, ours {d.ours}")
-            sync_corporate_actions(source, args.as_of - timedelta(days=7), engine=engine, lake=lake)
-            # Bars changed for these Securities, so refresh their factors even if their actions did not change.
-            with engine.connect() as conn:
-                with_actions = {r[0] for r in conn.execute(text("SELECT DISTINCT security_id FROM corporate_actions_current"))}
-            for security_id in sorted(with_actions & set(result.security_ids.values())):
-                rebuild_adjustment_factors(engine, lake, security_id)
+            with corporate_actions_lock(engine, blocking=True):  # only this step, so Daily Bars above load on time
+                sync_corporate_actions(source, args.as_of - timedelta(days=7), engine=engine, lake=lake)
+                # Bars changed for these Securities, so refresh their factors even if their actions did not change.
+                with engine.connect() as conn:
+                    with_actions = {r[0] for r in conn.execute(text("SELECT DISTINCT security_id FROM corporate_actions_current"))}
+                for security_id in sorted(with_actions & set(result.security_ids.values())):
+                    rebuild_adjustment_factors(engine, lake, security_id)
             sync_delistings(engine, lake)
             added = apply_watchlist_rule(engine, lake, args.as_of, history_limit(utc_today(clock())))
             print(f"watchlist rule added {len(added)} securities for {args.as_of}")
@@ -175,7 +176,11 @@ UNRESOLVED_LISTED = 20
 
 def _corporate_actions(source, since: date, engine: Engine, lake: Lake) -> None:
     """Backfill Corporate Actions and print the summary. The whole flow is one call so a lock can wrap it."""
-    result = backfill_corporate_actions(source, since, engine=engine, lake=lake)
+    with corporate_actions_lock(engine, blocking=False) as held:
+        if not held:
+            print("market: a corporate actions sync is already in progress (another run or nightly); exiting")
+            return
+        result = backfill_corporate_actions(source, since, engine=engine, lake=lake)
     print(f"recorded {result.recorded} corporate actions since {since}")
     print(f"rebuilt adjustment factors for {len(result.rebuilt)} securities")
     print(f"skipped {len(result.unresolved)} unresolved corporate actions")

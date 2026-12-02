@@ -8,6 +8,7 @@ Factor for day d covers every action *after* d (an action's own day is already o
 a rebuild reuse the nearest earlier factor, so rebuild (or sync) after loading Bars for a Security with later actions.
 """
 
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -17,6 +18,29 @@ from sqlalchemy import Engine, text
 from hundred_acre.market.lake import Lake, commit, read_bars
 from hundred_acre.market.reference import security_on
 from hundred_acre.market.source import MarketDataSource
+
+CORPORATE_ACTIONS_LOCK_KEY = 0x43414354  # "CACT": held while Corporate Actions and their factors are being written
+
+
+@contextmanager
+def corporate_actions_lock(engine: Engine, *, blocking: bool):
+    """Hold the Postgres advisory lock that serialises Corporate Action writers (`nightly` and the backfill command).
+
+    Yields True once held, released on exit even on error. Non-blocking yields False at once if someone else holds it.
+    """
+    with engine.connect() as conn:
+        fn = "pg_advisory_lock" if blocking else "pg_try_advisory_lock"
+        got = conn.execute(text(f"SELECT {fn}(:k)"), {"k": CORPORATE_ACTIONS_LOCK_KEY}).scalar()
+        conn.commit()
+        if blocking:
+            got = True
+        if not got:
+            yield False
+            return
+        try:
+            yield True
+        finally:
+            conn.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": CORPORATE_ACTIONS_LOCK_KEY})
 
 
 @dataclass(frozen=True)
