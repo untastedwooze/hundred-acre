@@ -10,7 +10,7 @@ from hundred_acre.market.adjustments import corporate_action_history
 from hundred_acre.market.cli import main
 from hundred_acre.market.lake import read_bars
 from hundred_acre.market.source import BarData, Dividend, FakeMarketDataSource, Split, TickerRecord
-from market_helpers import load_daily_bars
+import market_helpers
 
 D1, D2, D3 = date(2026, 11, 2), date(2026, 11, 3), date(2026, 11, 4)
 NIGHT = date(2026, 11, 6)
@@ -18,15 +18,7 @@ NOW = datetime(2026, 12, 2, 12, 0, tzinfo=timezone.utc).timestamp()
 
 
 def nvda(engine, lake):
-    source = FakeMarketDataSource()
-    source.tickers_ = [TickerRecord("NVDA", "Nvidia", "CS", "stocks", "BBG000BBJQV0")]
-    for d, c in {D1: 600.0, D2: 150.0, D3: 152.0, NIGHT: 154.0}.items():
-        source.grouped_daily_bars[d] = [BarData("NVDA", c, c, c, c, 1000.0, c, 10)]
-    for d in (D1, D2, D3):
-        sid = load_daily_bars(source, d, engine=engine, lake=lake).security_ids["NVDA"]
-    source.split_list = [Split("NVDA", D2, 1, 4, id="s1")]
-    source.dividend_list = [Dividend("NVDA", D3, 1.52, id="d1")]
-    return source, sid
+    return market_helpers.nvda(engine, lake, {D1: 600.0, D2: 150.0, D3: 152.0, NIGHT: 154.0}, loaded=(D1, D2, D3))
 
 
 def lock_key() -> int:

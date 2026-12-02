@@ -59,7 +59,7 @@ class CorporateAction:
 
 @dataclass
 class SyncResult:
-    rebuilt: list[int] = field(default_factory=list)  # Securities whose current actions changed and factors were rebuilt
+    changed: list[int] = field(default_factory=list)  # Securities whose current actions changed (rebuilt only if rebuild=True)
     recorded: int = 0  # new or revised revisions written this run
     unresolved: list[tuple[str, date]] = field(default_factory=list)  # (ticker, date) of actions with no Security on their date
 
@@ -134,12 +134,12 @@ class BackfillResult:
 
 
 def backfill_corporate_actions(source: MarketDataSource, since: date, *, engine: Engine, lake: Lake) -> BackfillResult:
-    """Sync Corporate Actions from `since`, then rebuild factors once for every Security with a current action on or
-    after `since`, whether or not anything changed (so an interrupted run or a late Bar converges on rerun)."""
+    """Sync Corporate Actions from `since`, then rebuild factors once for every Security the sync changed (including
+    one an action moved away from) and every Security with a current action on or after `since`, whether or not anything changed (so an interrupted run or a late Bar converges on rerun)."""
     synced = sync_corporate_actions(source, since, engine=engine, lake=lake, rebuild=False)
     with engine.connect() as conn:
-        security_ids = sorted(r[0] for r in conn.execute(
-            text("SELECT DISTINCT security_id FROM corporate_actions_current WHERE action_date >= :d"), {"d": since}))
+        security_ids = sorted(set(synced.changed) | {r[0] for r in conn.execute(
+            text("SELECT DISTINCT security_id FROM corporate_actions_current WHERE action_date >= :d"), {"d": since})})
     for security_id in security_ids:
         rebuild_adjustment_factors(engine, lake, security_id)
     return BackfillResult(synced.recorded, security_ids, synced.unresolved)

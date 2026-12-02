@@ -174,7 +174,7 @@ def main(argv: list[str] | None = None, *, source: MarketDataSource | None = Non
 UNRESOLVED_LISTED = 20
 
 
-def _corporate_actions(source, since: date, engine: Engine, lake: Lake) -> None:
+def _corporate_actions(source: MarketDataSource, since: date, engine: Engine, lake: Lake) -> None:
     """Backfill Corporate Actions and print the summary. The whole flow is one call so a lock can wrap it."""
     with corporate_actions_lock(engine, blocking=False) as held:
         if not held:

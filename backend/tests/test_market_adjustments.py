@@ -45,12 +45,12 @@ def test_revised_split_rebuilds_only_that_securitys_factors(market_engine, lake)
     for d in CLOSES:
         aapl = load_daily_bars(source, d, engine=market_engine, lake=lake).security_ids["AAPL"]
     first = sync_corporate_actions(source, D1, engine=market_engine, lake=lake)
-    assert sorted(first.rebuilt) == sorted([sid, aapl])
+    assert sorted(first.changed) == sorted([sid, aapl])
 
     source.split_list[1] = Split("NVDA", D4, 1, 5, id="s2")  # revised 10:1 -> 5:1
     second = sync_corporate_actions(source, D1, engine=market_engine, lake=lake)
 
-    assert second.rebuilt == [sid]
+    assert second.changed == [sid]
     assert closes(lake, sid, "split")[0] == pytest.approx(600.0 / 4 / 5)
     history = [(a.revision, a.split_to, a.current) for a in corporate_action_history(market_engine, sid) if a.action_date == D4]
     assert history == [(1, 10, False), (2, 5, True)]
@@ -60,7 +60,7 @@ def test_unchanged_resync_rebuilds_nothing(market_engine, lake):
     source, sid = nvda(market_engine, lake)
     sync_corporate_actions(source, D1, engine=market_engine, lake=lake)
 
-    assert sync_corporate_actions(source, D1, engine=market_engine, lake=lake).rebuilt == []
+    assert sync_corporate_actions(source, D1, engine=market_engine, lake=lake).changed == []
 
 
 def test_total_return_factor_differs_from_split_factor_with_dividends(market_engine, lake):

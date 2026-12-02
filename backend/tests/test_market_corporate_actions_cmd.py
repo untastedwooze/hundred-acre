@@ -10,6 +10,7 @@ from hundred_acre.market.cli import build_parser, main
 from hundred_acre.market.lake import read_bars
 from hundred_acre.market.priority import PriorityClass as P
 from hundred_acre.market.source import BarData, Dividend, FakeMarketDataSource, Split, TickerRecord
+import market_helpers
 from market_helpers import load_daily_bars
 
 D1, D2, D3, D4, D5 = (date(2026, 11, d) for d in (2, 3, 4, 5, 6))
@@ -36,14 +37,7 @@ class SpySource:
 
 
 def nvda(engine, lake):
-    source = FakeMarketDataSource()
-    source.tickers_ = [TickerRecord("NVDA", "Nvidia", "CS", "stocks", "BBG000BBJQV0")]
-    for d, c in CLOSES.items():
-        source.grouped_daily_bars[d] = [BarData("NVDA", c, c, c, c, 1000.0, c, 10)]
-        sid = load_daily_bars(source, d, engine=engine, lake=lake).security_ids["NVDA"]
-    source.split_list = [Split("NVDA", D2, 1, 4, id="s1")]
-    source.dividend_list = [Dividend("NVDA", D3, 1.52, id="d1")]
-    return source, sid
+    return market_helpers.nvda(engine, lake, CLOSES)
 
 
 def run(source, engine, lake, *args):
@@ -134,3 +128,19 @@ def test_help_lists_the_command_with_the_since_default(capsys):
         build_parser().parse_args(["--help"])
     out = capsys.readouterr().out
     assert "corporate-actions" in out and "History Limit" in out
+
+
+def test_action_revised_onto_another_security_rebuilds_the_one_it_left(market_engine, lake):
+    source, sid = nvda(market_engine, lake)
+    source.dividend_list = []  # NVDA's only action is the split
+    source.tickers_.append(TickerRecord("AAPL", "Apple", "CS", "stocks", "BBG001S5N8V8"))
+    for d in CLOSES:
+        source.grouped_daily_bars[d].append(BarData("AAPL", 10.0, 10.0, 10.0, 10.0, 1.0, 10.0, 1))
+        load_daily_bars(source, d, engine=market_engine, lake=lake)
+    run(source, market_engine, lake, "--since", "2026-11-01")
+    assert closes(lake, sid, "split")[0] == pytest.approx(600.0 / 4)
+
+    source.split_list = [Split("AAPL", D2, 1, 4, id="s1")]  # the source reassigns the split to AAPL
+    run(source, market_engine, lake, "--since", "2026-11-01")
+
+    assert closes(lake, sid, "split") == list(CLOSES.values())
