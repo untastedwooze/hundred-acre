@@ -7,7 +7,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import Engine, create_engine, text
 
-from hundred_acre.market.adjustments import rebuild_adjustment_factors, sync_corporate_actions
+from hundred_acre.market.adjustments import backfill_corporate_actions, corporate_actions_lock, rebuild_adjustment_factors, sync_corporate_actions
 from hundred_acre.market.db import create_and_migrate, market_database_url
 from hundred_acre.market.delistings import sync_delistings
 from hundred_acre.market.factors.cli import add_parser as factors_add_parser, run as factors_run
@@ -43,6 +43,9 @@ def build_parser() -> argparse.ArgumentParser:
         if job == "backfill":
             p.add_argument("--since", type=date.fromisoformat, default=None,
                            help="first date to backfill, YYYY-MM-DD (default and earliest: the History Limit, which an earlier date is clamped to)")
+    ca = sub.add_parser("corporate-actions", help="backfill splits, dividends and Adjustment Factors (default --since: the History Limit)")
+    ca.add_argument("--since", type=date.fromisoformat, default=None,
+                    help="first date to sync, YYYY-MM-DD (default: the History Limit; an earlier date is not clamped)")
     th = sub.add_parser("ticker-history", help="fetch Ticker History for Securities that have none or whose Reference Records changed")
     th.add_argument("--force", action="store_true", help="refetch every Security's Ticker History")
     re_ = sub.add_parser("request-engine", help="the Request Engine, the only process that calls Massive")
@@ -69,7 +72,7 @@ def _job_priority(job: str) -> PriorityClass:
     return {
         "reference-sync": PriorityClass.NIGHTLY_DAILY, "nightly": PriorityClass.NIGHTLY_DAILY,
         "weekly": PriorityClass.WEEKLY_UNIVERSE, "backfill": PriorityClass.BACKFILL,
-        "watchlist": PriorityClass.INTERACTIVE, "ticker-history": PriorityClass.BACKFILL,
+        "watchlist": PriorityClass.INTERACTIVE, "corporate-actions": PriorityClass.BACKFILL, "ticker-history": PriorityClass.BACKFILL,
     }[job]
 
 
@@ -120,17 +123,20 @@ def main(argv: list[str] | None = None, *, source: MarketDataSource | None = Non
             sync_reference(source, engine)
         elif args.command == "ticker-history":
             print(f"fetched Ticker History for {fetch_ticker_history(source, engine, force=args.force)} securities")
+        elif args.command == "corporate-actions":
+            _corporate_actions(source, args.since or history_limit(utc_today(clock())), engine, lake)
         elif args.command == "nightly":
             result = nightly_daily_bars(source, args.as_of, engine=engine, lake=lake)
             print(f"loaded {result.bars_written} daily bars for {args.as_of}")
             for d in result.calendar_disagreements:
                 print(f"market: trading calendar disagrees with Massive on {d.date}: Massive {d.massive_status}, ours {d.ours}")
-            sync_corporate_actions(source, args.as_of - timedelta(days=7), engine=engine, lake=lake)
-            # Bars changed for these Securities, so refresh their factors even if their actions did not change.
-            with engine.connect() as conn:
-                with_actions = {r[0] for r in conn.execute(text("SELECT DISTINCT security_id FROM corporate_actions_current"))}
-            for security_id in sorted(with_actions & set(result.security_ids.values())):
-                rebuild_adjustment_factors(engine, lake, security_id)
+            with corporate_actions_lock(engine, blocking=True):  # only this step, so Daily Bars above load on time
+                sync_corporate_actions(source, args.as_of - timedelta(days=7), engine=engine, lake=lake)
+                # Bars changed for these Securities, so refresh their factors even if their actions did not change.
+                with engine.connect() as conn:
+                    with_actions = {r[0] for r in conn.execute(text("SELECT DISTINCT security_id FROM corporate_actions_current"))}
+                for security_id in sorted(with_actions & set(result.security_ids.values())):
+                    rebuild_adjustment_factors(engine, lake, security_id)
             sync_delistings(engine, lake)
             added = apply_watchlist_rule(engine, lake, args.as_of, history_limit(utc_today(clock())))
             print(f"watchlist rule added {len(added)} securities for {args.as_of}")
@@ -163,6 +169,25 @@ def main(argv: list[str] | None = None, *, source: MarketDataSource | None = Non
         print(f"market: {exc}", file=sys.stderr)
         return 1
     return 0
+
+
+UNRESOLVED_LISTED = 20
+
+
+def _corporate_actions(source: MarketDataSource, since: date, engine: Engine, lake: Lake) -> None:
+    """Backfill Corporate Actions and print the summary. The whole flow is one call so a lock can wrap it."""
+    with corporate_actions_lock(engine, blocking=False) as held:
+        if not held:
+            print("market: a corporate actions sync is already in progress (another run or nightly); exiting")
+            return
+        result = backfill_corporate_actions(source, since, engine=engine, lake=lake)
+    print(f"recorded {result.recorded} corporate actions since {since}")
+    print(f"rebuilt adjustment factors for {len(result.rebuilt)} securities")
+    print(f"skipped {len(result.unresolved)} unresolved corporate actions")
+    for ticker, day in result.unresolved[:UNRESOLVED_LISTED]:
+        print(f"  {ticker} {day}")
+    if len(result.unresolved) > UNRESOLVED_LISTED:
+        print(f"  … and {len(result.unresolved) - UNRESOLVED_LISTED} more")
 
 
 def _engine_source(engine: Engine) -> MarketDataSource:

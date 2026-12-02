@@ -8,6 +8,7 @@ Factor for day d covers every action *after* d (an action's own day is already o
 a rebuild reuse the nearest earlier factor, so rebuild (or sync) after loading Bars for a Security with later actions.
 """
 
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -17,6 +18,29 @@ from sqlalchemy import Engine, text
 from hundred_acre.market.lake import Lake, commit, read_bars
 from hundred_acre.market.reference import security_on
 from hundred_acre.market.source import MarketDataSource
+
+CORPORATE_ACTIONS_LOCK_KEY = 0x43414354  # "CACT": held while Corporate Actions and their factors are being written
+
+
+@contextmanager
+def corporate_actions_lock(engine: Engine, *, blocking: bool):
+    """Hold the Postgres advisory lock that serialises Corporate Action writers (`nightly` and the backfill command).
+
+    Yields True once held, released on exit even on error. Non-blocking yields False at once if someone else holds it.
+    """
+    with engine.connect() as conn:
+        fn = "pg_advisory_lock" if blocking else "pg_try_advisory_lock"
+        got = conn.execute(text(f"SELECT {fn}(:k)"), {"k": CORPORATE_ACTIONS_LOCK_KEY}).scalar()
+        conn.commit()
+        if blocking:
+            got = True
+        if not got:
+            yield False
+            return
+        try:
+            yield True
+        finally:
+            conn.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": CORPORATE_ACTIONS_LOCK_KEY})
 
 
 @dataclass(frozen=True)
@@ -35,7 +59,9 @@ class CorporateAction:
 
 @dataclass
 class SyncResult:
-    rebuilt: list[int] = field(default_factory=list)  # Securities whose current actions changed and factors were rebuilt
+    changed: list[int] = field(default_factory=list)  # Securities whose current actions changed (rebuilt only if rebuild=True)
+    recorded: int = 0  # new or revised revisions written this run
+    unresolved: list[tuple[str, date]] = field(default_factory=list)  # (ticker, date) of actions with no Security on their date
 
 
 def corporate_action_history(engine: Engine, security_id: int) -> list[CorporateAction]:
@@ -53,8 +79,9 @@ def corporate_action_history(engine: Engine, security_id: int) -> list[Corporate
     return [CorporateAction(*r) for r in rows]
 
 
-def sync_corporate_actions(source: MarketDataSource, since: date, *, engine: Engine, lake: Lake) -> SyncResult:
-    """Record new or revised splits and dividends since `since`, then rebuild factors of the Securities they changed."""
+def sync_corporate_actions(source: MarketDataSource, since: date, *, engine: Engine, lake: Lake, rebuild: bool = True) -> SyncResult:
+    """Record new or revised splits and dividends since `since`, then (unless `rebuild` is False) rebuild factors of the
+    Securities they changed. Unresolved actions are reported, never stored."""
     incoming = [
         ("split", s.id or f"{s.ticker}:{s.execution_date}", s.ticker, s.execution_date, s.split_from, s.split_to, None, None)
         for s in source.splits(since)
@@ -63,9 +90,12 @@ def sync_corporate_actions(source: MarketDataSource, since: date, *, engine: Eng
         for d in source.dividends(since)
     ]
     changed: set[int] = set()
+    recorded = 0
+    unresolved: list[tuple[str, date]] = []
     for kind, key, ticker, day, split_from, split_to, cash, dividend_type in incoming:
         security_id = security_on(engine, ticker, day)
         if security_id is None:
+            unresolved.append((ticker, day))
             continue
         with engine.begin() as conn:
             latest = conn.execute(
@@ -86,12 +116,33 @@ def sync_corporate_actions(source: MarketDataSource, since: date, *, engine: Eng
                 {"k": kind, "key": key, "rev": (latest[0] + 1) if latest else 1, "s": security_id, "d": day,
                  "f": split_from, "t": split_to, "c": cash, "dt": dividend_type},
             )
+        recorded += 1
         changed.add(security_id)
         if latest is not None:
             changed.add(latest[1])  # the Security an action moved away from
-    for security_id in sorted(changed):
+    if rebuild:
+        for security_id in sorted(changed):
+            rebuild_adjustment_factors(engine, lake, security_id)
+    return SyncResult(sorted(changed), recorded, unresolved)
+
+
+@dataclass
+class BackfillResult:
+    recorded: int
+    rebuilt: list[int]
+    unresolved: list[tuple[str, date]]
+
+
+def backfill_corporate_actions(source: MarketDataSource, since: date, *, engine: Engine, lake: Lake) -> BackfillResult:
+    """Sync Corporate Actions from `since`, then rebuild factors once for every Security the sync changed (including
+    one an action moved away from) and every Security with a current action on or after `since`, whether or not anything changed (so an interrupted run or a late Bar converges on rerun)."""
+    synced = sync_corporate_actions(source, since, engine=engine, lake=lake, rebuild=False)
+    with engine.connect() as conn:
+        security_ids = sorted(set(synced.changed) | {r[0] for r in conn.execute(
+            text("SELECT DISTINCT security_id FROM corporate_actions_current WHERE action_date >= :d"), {"d": since})})
+    for security_id in security_ids:
         rebuild_adjustment_factors(engine, lake, security_id)
-    return SyncResult(sorted(changed))
+    return BackfillResult(synced.recorded, security_ids, synced.unresolved)
 
 
 def rebuild_adjustment_factors(engine: Engine, lake: Lake, security_id: int) -> None:
