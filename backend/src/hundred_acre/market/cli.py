@@ -98,7 +98,7 @@ def main(argv: list[str] | None = None, *, source: MarketDataSource | None = Non
 
     if args.command == "fundamentals":
         try:
-            return fundamentals_run(args, lake or Lake.from_env(), fundamentals_source)
+            return fundamentals_run(args, lake or Lake.from_env(), fundamentals_source, clock)
         except RuntimeError as exc:
             print(f"market: {exc}", file=sys.stderr)
             return 1
