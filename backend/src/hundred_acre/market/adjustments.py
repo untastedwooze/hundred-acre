@@ -23,14 +23,14 @@ CORPORATE_ACTIONS_LOCK_KEY = 0x43414354  # "CACT": held while Corporate Actions 
 
 
 @contextmanager
-def corporate_actions_lock(engine: Engine, *, blocking: bool):
-    """Hold the Postgres advisory lock that serialises Corporate Action writers (`nightly` and the backfill command).
+def advisory_lock(engine: Engine, key: int, *, blocking: bool):
+    """Hold a Postgres advisory lock. Yields True once held, released on exit even on error.
 
-    Yields True once held, released on exit even on error. Non-blocking yields False at once if someone else holds it.
+    Non-blocking yields False at once if someone else holds it.
     """
     with engine.connect() as conn:
         fn = "pg_advisory_lock" if blocking else "pg_try_advisory_lock"
-        got = conn.execute(text(f"SELECT {fn}(:k)"), {"k": CORPORATE_ACTIONS_LOCK_KEY}).scalar()
+        got = conn.execute(text(f"SELECT {fn}(:k)"), {"k": key}).scalar()
         conn.commit()
         if blocking:
             got = True
@@ -40,7 +40,12 @@ def corporate_actions_lock(engine: Engine, *, blocking: bool):
         try:
             yield True
         finally:
-            conn.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": CORPORATE_ACTIONS_LOCK_KEY})
+            conn.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": key})
+
+
+def corporate_actions_lock(engine: Engine, *, blocking: bool):
+    """The advisory lock that serialises Corporate Action writers (`nightly` and the backfill command)."""
+    return advisory_lock(engine, CORPORATE_ACTIONS_LOCK_KEY, blocking=blocking)
 
 
 @dataclass(frozen=True)

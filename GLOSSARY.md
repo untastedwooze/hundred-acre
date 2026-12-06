@@ -116,6 +116,20 @@ _Avoid_: French data, FF factors, benchmark factors
 How strongly one Security's returns move with a Factor's returns over an estimation window, together with the alpha and fit left unexplained. A portfolio's exposure is the holdings-weighted sum of its Securities' exposures.
 _Avoid_: Beta (on its own), loading, sensitivity
 
+### Fundamentals
+
+**Filing**:
+One submission an Issuer made to SEC EDGAR, such as an annual or quarterly report or an amendment to one, kept exactly as filed and never rewritten.
+_Avoid_: Report, document, submission
+
+**Known From**:
+The moment a Filing's contents became public: its acceptance by EDGAR. A Filing counts as known on a trading day only if it was accepted before that day's regular-session open.
+_Avoid_: Filing date, as-of date, publication date
+
+**Reported Value**:
+One number as an Issuer reported it in one Filing, for one reporting concept, period and unit. When several Filings report the same thing, the one Known From most recently, as of the day it is read, wins. Amendments and restated prior-year comparatives therefore replace earlier values from the day they become known, without erasing them.
+_Avoid_: Fact, datapoint, financial
+
 ### Massive access
 
 **Request Engine**:

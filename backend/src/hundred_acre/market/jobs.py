@@ -14,6 +14,7 @@ from hundred_acre.market.coverage import days_to_fetch, mark_suspect, record_cov
 from hundred_acre.market.factors import (
     FrenchDataLibrarySource, ReferenceFactorSource, import_reference_factor_returns, refresh_factor_exposures,
 )
+from hundred_acre.market.fundamentals import FundamentalsSource, SecFundamentalsSource, import_fundamentals
 from hundred_acre.market.history_limit import history_limit, utc_today
 from hundred_acre.market.lake import BAR_SCHEMA as _SCHEMA
 from hundred_acre.market.lake import (
@@ -321,11 +322,20 @@ def nightly_intraday_bars(source: MarketDataSource, as_of: date, *, engine: Engi
     _resolve_suspect_days(source, as_of, since, watchlist(engine), engine=engine, lake=lake)
 
 
+# The weekly fundamentals import is bounded so the first run (the whole 2009Q2-onward history, many multi-hundred-MB quarters)
+# does not hold up the Intraday Bars, statistics and exposure refresh behind it. A normal week has at most one new
+# quarter; the rest of a backlog waits for later weeks or for the unbounded `market fundamentals import` command.
+WEEKLY_FUNDAMENTALS_MAX_QUARTERS = 4
+
+
 def run_weekly(
     source: MarketDataSource, as_of: date, *, engine: Engine, lake: Lake,
     factor_source: ReferenceFactorSource | None = None, exposure_window_days: int | None = None,
+    fundamentals_source: FundamentalsSource | None = None,
 ) -> None:
-    """The `weekly` job: the Reference Factor Return import (French's site, not Massive), then a week of Intraday Bars
+    """The `weekly` job: the Reference Factor Return import (French's site, not Massive), then the fundamentals import
+    (SEC EDGAR, `fundamentals_source` defaults to `SecFundamentalsSource`; at most WEEKLY_FUNDAMENTALS_MAX_QUARTERS quarters per run,
+    and skipped if a manual import holds the lock; a failure is only logged), then a week of Intraday Bars
     for every non-Watchlist Security (one call each, warrants, units and rights skipped), then suspect detection
     against Daily Bars with a re-fetch of each suspect day, then a refresh of the Daily Security Statistics the new
     Bars invalidated, then the Factor Exposure refresh. A failed import is logged and does not block the rest: the
@@ -337,6 +347,12 @@ def run_weekly(
         import_reference_factor_returns(lake, factor_source)
     except Exception as exc:  # whatever the import hit, the rest of the weekly job still runs
         log.warning("Reference Factor Return import failed, using the last good vintage: %s", exc, exc_info=True)
+    try:
+        import_fundamentals(
+            lake, fundamentals_source or SecFundamentalsSource(), engine=engine, max_quarters=WEEKLY_FUNDAMENTALS_MAX_QUARTERS,
+        )
+    except Exception as exc:  # incl. a missing SEC_USER_AGENT; the rest of the weekly job still runs
+        log.warning("Fundamentals import failed: %s", exc, exc_info=True)
     since = as_of - timedelta(days=7)
     ids = non_watchlist_security_ids(engine, skipped_types=SKIPPED_TYPES)
     backfill_intraday_bars(source, as_of, engine=engine, lake=lake, since=since, security_ids=ids)
