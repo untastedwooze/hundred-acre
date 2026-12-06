@@ -6,6 +6,7 @@ downloads sequentially (one request at a time is far below SEC's 10 requests/sec
 configured `SEC_USER_AGENT`; the fake builds small in-memory zips.
 """
 
+import http.client
 import io
 import os
 import re
@@ -21,6 +22,7 @@ LISTING_URL = "https://www.sec.gov/data-research/sec-markets-data/financial-stat
 ZIP_URL = "https://www.sec.gov/files/dera/data/financial-statement-data-sets/{year}q{quarter}.zip"
 _ZIP_LINK = re.compile(r"financial-statement-data-sets/(\d{4})q([1-4])\.zip")
 USER_AGENT_ENV = "SEC_USER_AGENT"
+_DOWNLOAD_ERRORS = (OSError, http.client.HTTPException)  # incl. IncompleteRead mid-download
 
 
 class FundamentalsError(Exception):
@@ -89,7 +91,7 @@ class SecFundamentalsSource:
     def published_quarters(self) -> list[Quarter]:
         try:
             page = self.http_get(LISTING_URL, self.user_agent).decode("utf-8", errors="replace")
-        except OSError as exc:
+        except _DOWNLOAD_ERRORS as exc:
             raise FundamentalsError(f"could not list SEC's published quarters: {exc}") from exc
         found = sorted({Quarter(int(y), int(q)) for y, q in _ZIP_LINK.findall(page)})
         if not found:
@@ -99,7 +101,7 @@ class SecFundamentalsSource:
     def fetch(self, quarter: Quarter) -> bytes:
         try:
             return self.http_get(ZIP_URL.format(year=quarter.year, quarter=quarter.number), self.user_agent)
-        except OSError as exc:
+        except _DOWNLOAD_ERRORS as exc:
             raise FundamentalsError(f"could not download {quarter}: {exc}", quarter) from exc
 
 

@@ -56,18 +56,18 @@ class ParsedQuarter:
 
 
 def parse_quarter(payload: bytes) -> ParsedQuarter:
+    # One file at a time, converted as soon as it is read, so a raw file's frame is freed before the next is read.
     try:
         with zipfile.ZipFile(io.BytesIO(payload)) as z:
-            sub = _read(z, "sub.txt", SUB_COLUMNS, SUB_OPTIONAL)
-            num = _read(z, "num.txt", NUM_COLUMNS, NUM_OPTIONAL)
-            tag = _read(z, "tag.txt", TAG_COLUMNS, TAG_OPTIONAL)
-            pre = _read(z, "pre.txt", PRE_COLUMNS, PRE_OPTIONAL)
+            filings = _filings(_read(z, "sub.txt", SUB_COLUMNS, SUB_OPTIONAL))
+            values = _values(_read(z, "num.txt", NUM_COLUMNS, NUM_OPTIONAL))
+            tags = _tags(_read(z, "tag.txt", TAG_COLUMNS, TAG_OPTIONAL))
+            presentation = _presentation(_read(z, "pre.txt", PRE_COLUMNS, PRE_OPTIONAL))
     except zipfile.BadZipFile as exc:
         raise ParseError(f"not a valid zip file: {exc}") from exc
-    try:
-        return ParsedQuarter(_filings(sub), _values(num), _tags(tag), _presentation(pre))
     except pl.exceptions.PolarsError as exc:
         raise ParseError(f"unparseable data: {exc}") from exc
+    return ParsedQuarter(filings, values, tags, presentation)
 
 
 def _read(z: zipfile.ZipFile, name: str, required: tuple[str, ...], optional: tuple[str, ...]) -> pl.DataFrame:
@@ -104,9 +104,7 @@ def _filings(sub: pl.DataFrame) -> pl.DataFrame:
         pl.col("fp").alias("fiscal_period"),
         pl.col("period").str.to_date("%Y%m%d").alias("period_end"),
         pl.col("filed").str.to_date("%Y%m%d").alias("filing_date"),
-        pl.col("accepted").str.to_datetime("%Y-%m-%d %H:%M:%S%.f")
-        .dt.replace_time_zone(ACCEPTED_TIME_ZONE, ambiguous="earliest")
-        .dt.convert_time_zone("UTC")
+        _accepted_utc(pl.col("accepted").str.to_datetime("%Y-%m-%d %H:%M:%S%.f"))
         .dt.cast_time_unit("us")
         .alias("accepted_at"),
         pl.col("prevrpt").cast(pl.Int8).cast(pl.Boolean).alias("prevrpt"),
@@ -114,9 +112,17 @@ def _filings(sub: pl.DataFrame) -> pl.DataFrame:
     )
 
 
+def _accepted_utc(local: pl.Expr) -> pl.Expr:
+    """Eastern wall clock -> UTC. An ambiguous time (clocks go back) takes the earlier instant; a time that never existed
+    (clocks go forward, 02:00-03:00) is shifted forward by the one-hour gap, so one odd timestamp cannot fail a quarter."""
+    exact = local.dt.replace_time_zone(ACCEPTED_TIME_ZONE, ambiguous="earliest", non_existent="null")
+    shifted = (local + pl.duration(hours=1)).dt.replace_time_zone(ACCEPTED_TIME_ZONE, ambiguous="earliest")
+    return pl.coalesce(exact, shifted).dt.convert_time_zone("UTC")
+
+
 def _values(num: pl.DataFrame) -> pl.DataFrame:
     _require(num, "num.txt", ("adsh", "tag", "version", "ddate", "qtrs", "uom"))
-    return num.select(
+    return num.with_row_index("source_line", offset=1).select(
         "adsh",
         "tag",
         "version",
@@ -127,6 +133,7 @@ def _values(num: pl.DataFrame) -> pl.DataFrame:
         pl.col("segments").fill_null(""),
         pl.col("coreg").fill_null(""),
         pl.col("value").cast(VALUE_TYPE),
+        pl.col("source_line").cast(pl.Int64),  # 1-based row in num.txt: the deterministic tiebreak for duplicate rows
     )
 
 

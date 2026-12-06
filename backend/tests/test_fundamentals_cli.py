@@ -53,7 +53,7 @@ def test_status_lists_imported_metadata_and_published_quarters_still_missing(mar
     assert run(["fundamentals", "status"], market_engine, lake, fundamentals_source=source, clock=lambda: OCT_1_2024) == 0
 
     out = capsys.readouterr().out
-    assert f"2024Q1: sha256 {recorded.sha256}, {recorded.size_bytes} bytes, 2 filings, 2 reported values, imported " in out
+    assert f"2024Q1: sha256 {recorded.sha256}, {recorded.size_bytes} bytes, 2 filings, 2 reported values, 0 tag definitions, 0 presentation lines, imported " in out
     assert "not imported yet: 2024Q2, 2024Q3" in out
     assert "not yet published" not in out
     assert source.downloads == []

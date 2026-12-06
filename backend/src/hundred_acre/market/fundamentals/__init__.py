@@ -1,7 +1,7 @@
 """Fundamentals: SEC EDGAR's quarterly Financial Statement Data Sets, stored as filed (#40, ADR-0010).
 
 Public interface:
-- import_fundamentals(lake, source): import every published quarter not yet recorded, one commit each (see importer.py)
+- import_fundamentals(lake, source, engine=, max_quarters=): import every published quarter not yet recorded, one commit each, under an advisory lock (see importer.py)
 - imported_quarters(lake): the imported-quarters record (SHA-256, size, counts, import time)
 - read_filings(lake) / read_filed_values(lake): everything stored, as filed, ignoring Known From
 - read_tag_definitions(lake) / read_presentation(lake): the tag definitions and statement presentation as filed (#132)
