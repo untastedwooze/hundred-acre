@@ -15,7 +15,10 @@ from hundred_acre.market.fundamentals.source import (
     sec_user_agent,
 )
 
+from hundred_acre.market.fundamentals.status import FundamentalsStatus, fundamentals_status
+
 __all__ = [
+    "FundamentalsStatus", "fundamentals_status",
     "FIRST_QUARTER", "USER_AGENT_ENV", "FakeFundamentalsSource", "FundamentalsError", "FundamentalsSource",
     "ImportedQuarter", "Quarter", "SecFundamentalsSource", "import_fundamentals", "imported_quarters",
     "read_filed_values", "read_filings", "sec_user_agent",
