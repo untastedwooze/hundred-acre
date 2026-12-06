@@ -1,11 +1,14 @@
 """Per-quarter parsing of one Financial Statement Data Set zip (#130), strict and free of any storage concern.
 
-`parse_quarter` turns the zip into one DataFrame per stored table. Later tickets add the tag and presentation files
-here (#132) by adding to `ParsedQuarter.tables`; the import and the imported-quarters record do not change.
+`parse_quarter` turns the zip into one DataFrame per stored table. `tag.txt` (tag definitions) and `pre.txt`
+(statement presentation) are kept as filed too (#132).
 
 Format notes (SEC, "Financial Statement and Notes Data Sets" documentation, https://www.sec.gov/files/aqfs.pdf, and the
 data set page https://www.sec.gov/data-research/sec-markets-data/financial-statement-data-sets):
 - Files are tab-delimited with a header row and no quoting; `sub.txt` is one row per Filing, `num.txt` one per value.
+- `tag.txt`: one row per tag definition used in the quarter (standard and custom): tag, version, custom, abstract,
+  datatype, iord, crdr, tlabel, doc. `pre.txt`: one row per statement line of a Filing: adsh, report, line, stmt,
+  inpth, rfile, tag, version, plabel, and `negating` (added to the sets later, so optional).
 - CIKs are bare integers; we store the Issuers table's 10-digit zero-padded text.
 - Dates are `yyyymmdd`; `value` is NUMERIC(28,4), so we store DECIMAL(28,4), never a float.
 - TIME ZONE OF `accepted` ("yyyy-mm-dd hh:mm:ss"): the documentation says only "Filings accepted after 5:30pm EST are
@@ -26,6 +29,11 @@ SUB_OPTIONAL: tuple[str, ...] = ()
 NUM_COLUMNS = ("adsh", "tag", "version", "ddate", "qtrs", "uom", "segments", "coreg", "value")
 NUM_OPTIONAL = ("segments",)  # added to the sets in December 2024; older quarters lack it
 
+TAG_COLUMNS = ("tag", "version", "custom", "abstract", "datatype", "iord", "crdr", "tlabel", "doc")
+TAG_OPTIONAL: tuple[str, ...] = ()
+PRE_COLUMNS = ("adsh", "report", "line", "stmt", "inpth", "rfile", "tag", "version", "plabel", "negating")
+PRE_OPTIONAL = ("negating",)
+
 ACCEPTED_TIME_ZONE = "America/New_York"
 VALUE_TYPE = pl.Decimal(28, 4)
 
@@ -38,10 +46,13 @@ class ParseError(Exception):
 class ParsedQuarter:
     filings: pl.DataFrame
     values: pl.DataFrame
+    tag_definitions: pl.DataFrame
+    presentation: pl.DataFrame
 
     def tables(self) -> dict[str, pl.DataFrame]:
         """Stored table name (without prefix) -> rows. The import writes every entry in the quarter's one commit."""
-        return {"filings": self.filings, "reported_values": self.values}
+        return {"filings": self.filings, "reported_values": self.values,
+                "tag_definitions": self.tag_definitions, "presentation": self.presentation}
 
 
 def parse_quarter(payload: bytes) -> ParsedQuarter:
@@ -49,10 +60,12 @@ def parse_quarter(payload: bytes) -> ParsedQuarter:
         with zipfile.ZipFile(io.BytesIO(payload)) as z:
             sub = _read(z, "sub.txt", SUB_COLUMNS, SUB_OPTIONAL)
             num = _read(z, "num.txt", NUM_COLUMNS, NUM_OPTIONAL)
+            tag = _read(z, "tag.txt", TAG_COLUMNS, TAG_OPTIONAL)
+            pre = _read(z, "pre.txt", PRE_COLUMNS, PRE_OPTIONAL)
     except zipfile.BadZipFile as exc:
         raise ParseError(f"not a valid zip file: {exc}") from exc
     try:
-        return ParsedQuarter(_filings(sub), _values(num))
+        return ParsedQuarter(_filings(sub), _values(num), _tags(tag), _presentation(pre))
     except pl.exceptions.PolarsError as exc:
         raise ParseError(f"unparseable data: {exc}") from exc
 
@@ -114,4 +127,29 @@ def _values(num: pl.DataFrame) -> pl.DataFrame:
         pl.col("segments").fill_null(""),
         pl.col("coreg").fill_null(""),
         pl.col("value").cast(VALUE_TYPE),
+    )
+
+
+def _flag(column: str) -> pl.Expr:
+    return pl.col(column).cast(pl.Int8).cast(pl.Boolean).alias(column)
+
+
+def _tags(tag: pl.DataFrame) -> pl.DataFrame:
+    _require(tag, "tag.txt", ("tag", "version", "custom", "abstract", "datatype", "iord"))
+    return tag.select("tag", "version", _flag("custom"), _flag("abstract"), "datatype", "iord", "crdr", "tlabel", "doc")
+
+
+def _presentation(pre: pl.DataFrame) -> pl.DataFrame:
+    _require(pre, "pre.txt", ("adsh", "report", "line", "stmt", "inpth", "rfile", "tag", "version"))
+    return pre.select(
+        "adsh",
+        pl.col("report").cast(pl.Int32),
+        pl.col("line").cast(pl.Int32),
+        "stmt",
+        _flag("inpth"),
+        "rfile",
+        "tag",
+        "version",
+        "plabel",
+        _flag("negating"),
     )

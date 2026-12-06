@@ -15,7 +15,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Protocol
 
-from hundred_acre.market.fundamentals.parse import NUM_COLUMNS, SUB_COLUMNS
+from hundred_acre.market.fundamentals.parse import NUM_COLUMNS, PRE_COLUMNS, SUB_COLUMNS, TAG_COLUMNS
 
 LISTING_URL = "https://www.sec.gov/data-research/sec-markets-data/financial-statement-data-sets"
 ZIP_URL = "https://www.sec.gov/files/dera/data/financial-statement-data-sets/{year}q{quarter}.zip"
@@ -114,12 +114,19 @@ class FakeFundamentalsSource:
     def add_quarter(
         self, quarter: Quarter, filings: Sequence[dict] = (), values: Sequence[dict] = (), *,
         omit_sub: Sequence[str] = (), omit_num: Sequence[str] = (), extra_num: Sequence[str] = (),
+        tags: Sequence[dict] = (), presentation: Sequence[dict] = (), omit_tag: Sequence[str] = (),
+        omit_pre: Sequence[str] = (), extra_tag: Sequence[str] = (), extra_pre: Sequence[str] = (),
     ) -> None:
-        """Serve `quarter` as a zip of sub.txt and num.txt. Rows are dicts keyed by SEC's column names (missing keys
+        """Serve `quarter` as a zip of sub.txt, num.txt, tag.txt and pre.txt. Rows are dicts keyed by SEC's column names (missing keys
         are blank); `omit_*` drop columns from the file and `extra_num` adds columns, as SEC's format has varied."""
         sub_columns = [c for c in SUB_COLUMNS if c not in omit_sub]
         num_columns = [c for c in NUM_COLUMNS if c not in omit_num] + list(extra_num)
-        self.zips[quarter] = build_zip({"sub.txt": _table(sub_columns, filings), "num.txt": _table(num_columns, values)})
+        tag_columns = [c for c in TAG_COLUMNS if c not in omit_tag] + list(extra_tag)
+        pre_columns = [c for c in PRE_COLUMNS if c not in omit_pre] + list(extra_pre)
+        self.zips[quarter] = build_zip({
+            "sub.txt": _table(sub_columns, filings), "num.txt": _table(num_columns, values),
+            "tag.txt": _table(tag_columns, tags), "pre.txt": _table(pre_columns, presentation),
+        })
 
     def published_quarters(self) -> list[Quarter]:
         return sorted(q for q in self.zips if q not in self.unpublished)
