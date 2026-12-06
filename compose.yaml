@@ -16,6 +16,7 @@ x-backend: &backend
     MASSIVE_HISTORY_YEARS: ${MASSIVE_HISTORY_YEARS:-2}
     MASSIVE_MAX_CONCURRENT_CALLS: ${MASSIVE_MAX_CONCURRENT_CALLS:-1}
     MARKET_WATCHLIST_TOP_N: ${MARKET_WATCHLIST_TOP_N:-1000}
+    SEC_USER_AGENT: ${SEC_USER_AGENT:-}
   # DuckLake records its data path in the catalog, so the host directory is mounted at the SAME absolute path
   # as on the host; host-side `uv run market ...` then agrees with the containers.
   volumes:
