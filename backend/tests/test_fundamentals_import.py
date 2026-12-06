@@ -13,6 +13,8 @@ from hundred_acre.market.fundamentals import (
     imported_quarters,
     read_filed_values,
     read_filings,
+    read_presentation,
+    read_tag_definitions,
 )
 
 Q1, Q2, Q3 = Quarter(2024, 1), Quarter(2024, 2), Quarter(2024, 3)
@@ -26,6 +28,16 @@ def filing(adsh="0000320193-24-000001", cik="320193", **kw):
 def value(adsh="0000320193-24-000001", tag="Assets", **kw):
     return {"adsh": adsh, "tag": tag, "version": "us-gaap/2023", "ddate": "20231231", "qtrs": "0", "uom": "USD",
             "segments": "", "coreg": "", "value": "1000.0000", **kw}
+
+
+def tag(tag="Assets", version="us-gaap/2023", **kw):
+    return {"tag": tag, "version": version, "custom": "0", "abstract": "0", "datatype": "monetary", "iord": "I",
+            "crdr": "D", "tlabel": "Assets", "doc": "Sum of the carrying amounts of all assets.", **kw}
+
+
+def line(adsh="0000320193-24-000001", tag="Assets", **kw):
+    return {"adsh": adsh, "report": "2", "line": "5", "stmt": "BS", "inpth": "0", "rfile": "H", "tag": tag,
+            "version": "us-gaap/2023", "plabel": "Total assets", "negating": "0", **kw}
 
 
 def two_quarters():
@@ -197,3 +209,74 @@ def test_download_failure_names_the_quarter(lake):
 
     with pytest.raises(FundamentalsError, match="2024Q1"):
         import_fundamentals(lake, SecFundamentalsSource(user_agent="a b@c.d", http_get=http_get))
+
+
+def test_tag_definitions_and_presentation_are_stored_as_filed_with_custom_tags_alongside(lake):
+    adsh = "0000320193-24-000001"
+    source = FakeFundamentalsSource()
+    source.add_quarter(Q1, filings=[filing(adsh)], values=[value(adsh)], tags=[
+        tag(),
+        tag("MyCustomTag", adsh, custom="1", abstract="1", datatype="string", iord="D", crdr="", tlabel="", doc=""),
+    ], presentation=[line(adsh), line(adsh, "MyCustomTag", report="3", line="1", stmt="IS", inpth="1", rfile="R", negating="1", version=adsh)])
+
+    import_fundamentals(lake, source)
+
+    tags = {r["tag"]: r for r in read_tag_definitions(lake).to_dicts()}
+    assert tags["Assets"] == {
+        "quarter": "2024Q1", "tag": "Assets", "version": "us-gaap/2023", "custom": False, "abstract": False,
+        "datatype": "monetary", "iord": "I", "crdr": "D", "tlabel": "Assets", "doc": "Sum of the carrying amounts of all assets."}
+    assert (tags["MyCustomTag"]["version"], tags["MyCustomTag"]["custom"], tags["MyCustomTag"]["abstract"],
+            tags["MyCustomTag"]["crdr"], tags["MyCustomTag"]["doc"]) == (adsh, True, True, None, None)
+    rows = {r["tag"]: r for r in read_presentation(lake).to_dicts()}
+    assert rows["Assets"] == {
+        "quarter": "2024Q1", "adsh": adsh, "report": 2, "line": 5, "stmt": "BS", "inpth": False, "rfile": "H",
+        "tag": "Assets", "version": "us-gaap/2023", "plabel": "Total assets", "negating": False}
+    assert (rows["MyCustomTag"]["stmt"], rows["MyCustomTag"]["inpth"], rows["MyCustomTag"]["negating"]) == ("IS", True, True)
+
+
+def test_counts_in_the_record_include_tags_and_presentation_and_rerun_stores_nothing_new(lake):
+    source = FakeFundamentalsSource()
+    source.add_quarter(Q1, filings=[filing()], values=[value()], tags=[tag(), tag("Liabilities")], presentation=[line()])
+
+    imported = import_fundamentals(lake, source)
+
+    assert (imported[0].tag_definitions, imported[0].presentation) == (2, 1)
+    assert imported_quarters(lake) == imported
+    assert import_fundamentals(lake, source) == []
+    assert read_tag_definitions(lake).height == 2 and read_presentation(lake).height == 1
+
+
+def test_failed_quarter_leaves_no_tag_or_presentation_rows(lake):
+    source = FakeFundamentalsSource()
+    source.add_quarter(Q1, filings=[filing()], values=[value()], tags=[tag()], presentation=[line()])
+    source.add_quarter(Q2, filings=[filing("0000000001-24-000002")], values=[], tags=[tag()],
+                       presentation=[line(report="x")])
+
+    with pytest.raises(FundamentalsError, match="2024Q2"):
+        import_fundamentals(lake, source)
+
+    assert read_tag_definitions(lake)["quarter"].to_list() == ["2024Q1"]
+    assert read_presentation(lake)["quarter"].to_list() == ["2024Q1"]
+
+
+def test_missing_required_tag_or_presentation_column_fails_naming_the_quarter_but_negating_is_optional(lake):
+    source = FakeFundamentalsSource()
+    source.add_quarter(Q1, filings=[filing()], values=[], tags=[tag()], presentation=[line()], omit_pre=("negating",))
+    source.add_quarter(Q2, filings=[filing("0000000001-24-000002")], values=[], omit_tag=("datatype",))
+    source.add_quarter(Q3, filings=[filing("0000000001-24-000003")], values=[], omit_pre=("plabel",))
+
+    with pytest.raises(FundamentalsError, match=r"2024Q2.*datatype"):
+        import_fundamentals(lake, source)
+    assert read_presentation(lake)["negating"].to_list() == [None]
+
+    source.add_quarter(Q2, filings=[filing("0000000001-24-000002")], values=[])
+    with pytest.raises(FundamentalsError, match=r"2024Q3.*plabel"):
+        import_fundamentals(lake, source)
+
+
+def test_extra_tag_and_presentation_columns_are_ignored(lake):
+    source = FakeFundamentalsSource()
+    source.add_quarter(Q1, filings=[filing()], values=[], tags=[tag()], presentation=[line()],
+                       extra_tag=("brand_new",), extra_pre=("newer",))
+
+    assert len(import_fundamentals(lake, source)) == 1

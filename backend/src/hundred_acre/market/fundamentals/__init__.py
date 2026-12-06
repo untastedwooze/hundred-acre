@@ -4,11 +4,13 @@ Public interface:
 - import_fundamentals(lake, source): import every published quarter not yet recorded, one commit each (see importer.py)
 - imported_quarters(lake): the imported-quarters record (SHA-256, size, counts, import time)
 - read_filings(lake) / read_filed_values(lake): everything stored, as filed, ignoring Known From
+- read_tag_definitions(lake) / read_presentation(lake): the tag definitions and statement presentation as filed (#132)
 - FundamentalsSource, SecFundamentalsSource, FakeFundamentalsSource, Quarter, FundamentalsError
 """
 
 from hundred_acre.market.fundamentals.importer import (
     FIRST_QUARTER, ImportedQuarter, import_fundamentals, imported_quarters, read_filed_values, read_filings,
+    read_presentation, read_tag_definitions,
 )
 from hundred_acre.market.fundamentals.source import (
     USER_AGENT_ENV, FakeFundamentalsSource, FundamentalsError, FundamentalsSource, Quarter, SecFundamentalsSource,
@@ -21,5 +23,5 @@ __all__ = [
     "FundamentalsStatus", "fundamentals_status",
     "FIRST_QUARTER", "USER_AGENT_ENV", "FakeFundamentalsSource", "FundamentalsError", "FundamentalsSource",
     "ImportedQuarter", "Quarter", "SecFundamentalsSource", "import_fundamentals", "imported_quarters",
-    "read_filed_values", "read_filings", "sec_user_agent",
+    "read_filed_values", "read_filings", "read_presentation", "read_tag_definitions", "sec_user_agent",
 ]
