@@ -168,6 +168,8 @@ def main(argv: list[str] | None = None, *, source: MarketDataSource | None = Non
                 print(f"market: the {args.command} job is not available yet", file=sys.stderr)
                 return 2
             extra = {"factor_source": factor_source} if args.command == "weekly" and factor_source is not None else {}
+            if args.command == "weekly" and fundamentals_source is not None:
+                extra["fundamentals_source"] = fundamentals_source
             if args.command == "backfill":
                 extra["since"] = args.since
             job(source, args.as_of, engine=engine, lake=lake, **extra)
