@@ -78,6 +78,10 @@ _Avoid_: Load log, inventory
 A Security's cumulative multiplier for a given day, derived from its Corporate Actions, that turns Unadjusted prices into comparable ones. The split factor covers splits only; the total-return factor also reinvests dividends.
 _Avoid_: Adjusted price, multiplier
 
+**Price Basis**:
+The terms a Security's prices are read on: Unadjusted, split-adjusted (restated by the split Adjustment Factor) or total-return (restated by the total-return Adjustment Factor). Volume is always read split-adjusted, whatever the Price Basis.
+_Avoid_: Adjustment mode, price type
+
 **Daily Security Statistics**:
 Per-Security, per-trading-day figures derived from Bars: realized volatility from regular-hours Intraday Bars, overnight return, dollar volume and average volume. Like all derived analytics, they can always be recomputed from Bars and Corporate Actions.
 _Avoid_: Metrics, indicators, features

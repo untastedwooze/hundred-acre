@@ -68,7 +68,7 @@ def test_nightly_adds_the_top_n_securities_with_rule_provenance(market_engine, l
     assert "watchlist rule added 2 securities" in capsys.readouterr().out
 
 
-def test_newcomers_latest_intraday_day_is_fetched_but_not_their_history(market_engine, lake, monkeypatch):
+def test_nightly_fetches_no_intraday_bars_for_newcomers_weekly_does(market_engine, lake, monkeypatch):
     s = world({"AAA": 300.0, "BBB": 200.0, "CCC": 100.0})
     s.intraday_bars["AAA"] = [(datetime(2026, 11, 13, 14, 30, tzinfo=timezone.utc), BarData("AAA", 1, 1, 1, 1, 5.0, 1, 1))]
     seed_history(s, market_engine, lake)
@@ -77,9 +77,8 @@ def test_newcomers_latest_intraday_day_is_fetched_but_not_their_history(market_e
 
     with market_engine.connect() as conn:
         aaa = conn.execute(text("SELECT security_id FROM ticker_periods WHERE ticker = 'AAA'")).scalar_one()
-    assert read_intraday_bars(lake, [aaa], AS_OF, AS_OF).height == 1
-    assert {t for t, _, _ in s.intraday_calls} == {"AAA", "BBB"}
-    assert min(start for _, start, _ in s.intraday_calls) >= AS_OF - timedelta(days=7) - timedelta(days=4)  # no history backfill
+    assert read_intraday_bars(lake, [aaa], AS_OF, AS_OF).height == 0  # nightly skips Intraday Bars for now; weekly loads them
+    assert s.intraday_calls == []
 
 
 def test_a_security_with_fewer_than_20_days_of_bars_has_no_rank(market_engine, lake, monkeypatch):

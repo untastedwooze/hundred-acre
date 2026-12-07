@@ -280,3 +280,27 @@ def test_extra_tag_and_presentation_columns_are_ignored(lake):
                        extra_tag=("brand_new",), extra_pre=("newer",))
 
     assert len(import_fundamentals(lake, source)) == 1
+
+
+def test_presentation_rows_with_a_blank_stmt_are_kept_as_filed(lake):
+    # Real SEC sets (e.g. 2012Q1) have pre.txt rows with a blank stmt; only the row's identity must be present.
+    source = FakeFundamentalsSource()
+    source.add_quarter(Q1, filings=[filing()], values=[value()], tags=[tag()], presentation=[line(stmt="")])
+    import_fundamentals(lake, source)
+    assert read_presentation(lake).to_dicts()[0]["stmt"] is None
+
+
+def test_a_quoted_segments_value_with_embedded_tabs_stays_one_field(lake):
+    # Real SEC sets (e.g. 2022Q4) quote a segments value that itself contains tab characters.
+    source = FakeFundamentalsSource()
+    source.add_quarter(Q1, filings=[filing()], values=[value(segments='"Id=GC3262\tDiligent\tOne stop;"'), value(tag="Liabilities")])
+    import_fundamentals(lake, source)
+    stored = {r["tag"]: r["segments"] for r in read_filed_values(lake).to_dicts()}
+    assert stored == {"Assets": "Id=GC3262\tDiligent\tOne stop;", "Liabilities": ""}
+
+
+def test_a_stray_quote_that_swallows_lines_fails_the_quarter_loudly(lake):
+    source = FakeFundamentalsSource()
+    source.add_quarter(Q1, filings=[filing()], values=[value(segments='"unbalanced'), value(tag="Liabilities"), value(tag="Equity")])
+    with pytest.raises(FundamentalsError, match="2024Q1"):
+        import_fundamentals(lake, source)
