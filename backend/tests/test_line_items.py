@@ -480,3 +480,20 @@ def test_unknown_builtin_rule_fails_the_build_naming_it(lake, tmp_path):
 
     with pytest.raises(LineItemError, match="nonsense_rule"):
         build_line_items(lake, directory)
+
+
+def test_one_class_reported_in_two_segment_spellings_is_not_double_counted(lake, market_engine, shares_rules):
+    load(lake, [filing("A-1", "2026-11-23 10:00:00")], [
+        shares("A-1", "100", "ClassOfStock=ClassAMember;"), shares("A-1", "100", "ClassOfStock=ClassAMember"),
+        shares("A-1", "150", "ClassOfStock=ClassBMember;"),
+    ])
+    build_line_items(lake, shares_rules)
+
+    assert shares_on(lake, market_engine)["value"].to_list() == [Decimal("250")]
+
+
+def test_yaml_and_yml_files_for_one_rule_version_are_refused_naming_it(lake, rules):
+    (rules / "v1.yml").write_text(RULES_V1)
+
+    with pytest.raises(LineItemError, match="v1"):
+        build_line_items(lake, rules)

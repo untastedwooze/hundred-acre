@@ -22,12 +22,12 @@ import yaml
 
 from hundred_acre.market.fundamentals.line_items.builtin_rules import BUILTIN_RULES
 from hundred_acre.market.fundamentals.line_items.errors import LineItemError
+from hundred_acre.market.fundamentals.line_items.units import UNITS
 
 RULE_FILE_SUFFIXES = (".yaml", ".yml")
 
 # Rule vocabulary -> what the stored data uses: SEC `stmt` codes (pre.txt), SEC `uom` values (num.txt), duration kinds.
 STATEMENTS = {"balance_sheet": "BS", "income_statement": "IS", "comprehensive_income": "CI", "cash_flow": "CF", "equity": "EQ"}
-UNITS = {"usd": "USD", "shares": "shares"}
 DURATIONS = ("instant", "flow")
 DEFAULT_UNIT = "usd"
 _OPTIONAL_FIELDS = {"statement": STATEMENTS, "unit": UNITS, "duration": DURATIONS}
@@ -56,6 +56,11 @@ def load_rule_versions(directory: Path) -> list[RuleVersion]:
     if not directory.is_dir():
         raise LineItemError(f"rules directory {directory} does not exist")
     files = sorted(p for p in directory.iterdir() if p.is_file() and p.suffix in RULE_FILE_SUFFIXES)
+    names: dict[str, str] = {}
+    for path in files:
+        if path.stem in names:
+            raise LineItemError(f"Rule Version {path.stem}: more than one file ({names[path.stem]} and {path.name}) names this version")
+        names[path.stem] = path.name
     return [_load(path) for path in files]
 
 

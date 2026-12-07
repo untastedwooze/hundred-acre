@@ -94,7 +94,8 @@ def _build(lake: Lake, version: RuleVersion, rebuild: bool = False) -> None:
                 record = ("INSERT INTO lake.line_items_rule_versions VALUES (?, ?, ?, ?, ?, ?)",
                           [version.name, version.file_hash, BUILD_LOGIC_VERSION, now, now, str(max(pending)) if pending else None])
             builtins = [(BUILTIN_RULES[r.builtin], [version.name, version.name]) for r in version.rules if r.builtin]
-            commit(con, *reset, (_INSERT_VALUES, [version.name]), *builtins, record)
+            tag_rules = [(_INSERT_VALUES, [version.name])] if any(not r.builtin for r in version.rules) else []
+            commit(con, *reset, *tag_rules, *builtins, record)
     except LineItemError:
         raise
     except Exception as exc:
