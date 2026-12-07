@@ -26,6 +26,8 @@ services:
   postgres:
     image: postgres:16
     restart: unless-stopped
+    # Docker's 64MB /dev/shm default is too small for parallel-worker queries over the DuckLake catalog.
+    shm_size: 512mb
     environment:
       POSTGRES_USER: hundred_acre
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hundred_acre}

@@ -5,7 +5,7 @@
 
 Format notes (SEC, "Financial Statement and Notes Data Sets" documentation, https://www.sec.gov/files/aqfs.pdf, and the
 data set page https://www.sec.gov/data-research/sec-markets-data/financial-statement-data-sets):
-- Files are tab-delimited with a header row and no quoting; `sub.txt` is one row per Filing, `num.txt` one per value.
+- Files are tab-delimited with a header row and a field holding tabs is wrapped in `"`; `sub.txt` is one row per Filing, `num.txt` one per value.
 - `tag.txt`: one row per tag definition used in the quarter (standard and custom): tag, version, custom, abstract,
   datatype, iord, crdr, tlabel, doc. `pre.txt`: one row per statement line of a Filing: adsh, report, line, stmt,
   inpth, rfile, tag, version, plabel, and `negating` (added to the sets later, so optional).
@@ -73,12 +73,15 @@ def parse_quarter(payload: bytes) -> ParsedQuarter:
 def _read(z: zipfile.ZipFile, name: str, required: tuple[str, ...], optional: tuple[str, ...]) -> pl.DataFrame:
     if name not in z.namelist():
         raise ParseError(f"{name} is missing from the zip")
+    raw = z.read(name)
     try:
-        df = pl.read_csv(
-            z.read(name), separator="\t", quote_char=None, infer_schema=False, null_values=[""], encoding="utf8-lossy",
-        )
+        # Quoting is on: real sets wrap a value that contains tab characters in `"` (2022Q4 num.txt `segments`).
+        df = pl.read_csv(raw, separator="\t", quote_char='"', infer_schema=False, null_values=[""], encoding="utf8-lossy")
     except pl.exceptions.PolarsError as exc:
         raise ParseError(f"{name} could not be read: {exc}") from exc
+    lines = raw.count(b"\n") - 1 + (0 if raw.endswith(b"\n") or not raw else 1)
+    if df.height != lines:  # a stray quote swallowed line breaks: fail rather than silently merge rows
+        raise ParseError(f"{name} has {lines} data lines but {df.height} rows were parsed (unbalanced quote?)")
     missing = [c for c in required if c not in df.columns and c not in optional]
     if missing:
         raise ParseError(f"{name} is missing required columns: {', '.join(missing)}")
@@ -147,7 +150,7 @@ def _tags(tag: pl.DataFrame) -> pl.DataFrame:
 
 
 def _presentation(pre: pl.DataFrame) -> pl.DataFrame:
-    _require(pre, "pre.txt", ("adsh", "report", "line", "stmt", "inpth", "rfile", "tag", "version"))
+    _require(pre, "pre.txt", ("adsh", "report", "line", "tag", "version"))  # stmt, inpth, rfile can be blank in real sets
     return pre.select(
         "adsh",
         pl.col("report").cast(pl.Int32),

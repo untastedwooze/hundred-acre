@@ -7,7 +7,6 @@ from hundred_acre.market.jobs import run_weekly
 from market_helpers import load_daily_bars
 from hundred_acre.market.lake import read_bars, read_intraday_bars
 from hundred_acre.market.source import BarData, FakeMarketDataSource, TickerRecord
-from hundred_acre.market.watchlist import add_to_watchlist
 
 MON = date(2026, 11, 23)
 
@@ -55,16 +54,17 @@ def coverage(engine, sid, day=MON):
         ).scalar_one_or_none()
 
 
-def test_weekly_loads_one_call_per_non_watchlist_security(market_engine, lake):
+def test_weekly_loads_one_call_per_security_watchlist_included(market_engine, lake):
     s = make_source({"AAA": "CS", "BBB": "ETF", "WL": "CS"})
     load_daily_bars(s, MON, engine=market_engine, lake=lake)
-    add_to_watchlist(s, market_engine, lake, "WL", as_of=MON)
+    with market_engine.begin() as c:  # on the Watchlist but with no Intraday Coverage yet (add_to_watchlist would backfill it)
+        c.execute(text("INSERT INTO watchlist (security_id, added_by) VALUES (:s, 'hand')"), {"s": sid_of(market_engine, "WL")})
     s.intraday_calls.clear()
 
     run_weekly(s, MON, engine=market_engine, lake=lake)
 
-    assert sorted(t for t, _, _ in s.intraday_calls) == ["AAA", "BBB"]
-    for t in ("AAA", "BBB"):
+    assert sorted(t for t, _, _ in s.intraday_calls) == ["AAA", "BBB", "WL"]
+    for t in ("AAA", "BBB", "WL"):
         assert read_intraday_bars(lake, [sid_of(market_engine, t)], MON, MON).height == 2
 
 

@@ -50,14 +50,14 @@ def test_reference_sync_runs_at_nightly_daily(market_engine, lake):
     assert classes(s, "tickers") == {P.NIGHTLY_DAILY}
 
 
-def test_nightly_runs_at_nightly_daily_with_watchlist_step_at_nightly_watchlist(market_engine, lake):
+def test_nightly_runs_at_nightly_daily_and_makes_no_intraday_calls(market_engine, lake):
     from hundred_acre.market.watchlist import add_to_watchlist
 
     s = spy()
     add_to_watchlist(s.inner, market_engine, lake, "AAPL", as_of=date(2026, 11, 12))
     assert main(["nightly", "--as-of", "2026-11-13"], source=s, engine=market_engine, lake=lake) == 0
     assert classes(s, "grouped_daily") == {P.NIGHTLY_DAILY}
-    assert classes(s, "intraday_aggregates") == {P.NIGHTLY_WATCHLIST}
+    assert classes(s, "intraday_aggregates") == set()  # skipped for now: weekly loads the Watchlist's Intraday Bars
 
 
 @pytest.mark.parametrize("job,expected", [("weekly", P.WEEKLY_UNIVERSE), ("backfill", P.BACKFILL)])

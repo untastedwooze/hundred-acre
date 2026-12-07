@@ -12,9 +12,9 @@ from hundred_acre.market.db import create_and_migrate, market_database_url
 from hundred_acre.market.delistings import sync_delistings
 from hundred_acre.market.factors.cli import add_parser as factors_add_parser, run as factors_run
 from hundred_acre.market.fundamentals.cli import add_parser as fundamentals_add_parser, run as fundamentals_run
-from hundred_acre.market.jobs import nightly_daily_bars, nightly_intraday_bars
+from hundred_acre.market.jobs import nightly_daily_bars
 from hundred_acre.market.lake import Lake
-from hundred_acre.market.priority import PriorityClass, at_priority
+from hundred_acre.market.priority import PriorityClass
 from hundred_acre.market.reference import security_on, sync_reference
 from hundred_acre.market.source import MarketDataSource, MarketDataUnavailable
 from hundred_acre.market.history_limit import history_limit, utc_today
@@ -151,9 +151,7 @@ def main(argv: list[str] | None = None, *, source: MarketDataSource | None = Non
             sync_delistings(engine, lake)
             added = apply_watchlist_rule(engine, lake, args.as_of, history_limit(utc_today(clock())))
             print(f"watchlist rule added {len(added)} securities for {args.as_of}")
-            watchlist_source = at_priority(source, PriorityClass.NIGHTLY_WATCHLIST)
-            nightly_intraday_bars(watchlist_source, args.as_of, engine=engine, lake=lake)
-            print(f"loaded watchlist intraday bars for {args.as_of}")
+            # Watchlist Intraday Bars are skipped here for now (a 2.5k-name Watchlist makes nightly overrun); `weekly` loads them.
             refresh_statistics(lake)  # incremental: only Securities whose Bars or factors changed
         elif args.command == "watchlist" and args.watchlist_command == "backfill":
             if not backfill_watchlist(source, args.as_of, engine=engine, lake=lake):
