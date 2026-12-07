@@ -227,3 +227,81 @@ def test_malformed_rule_file_is_refused_naming_it(lake, rules):
 
     with pytest.raises(LineItemError, match="v2"):
         build_line_items(lake, rules)
+
+
+def pre(adsh, tag, stmt, version="us-gaap/2025"):
+    return {"adsh": adsh, "report": "2", "line": "1", "stmt": stmt, "inpth": "0", "rfile": "H", "tag": tag, "version": version,
+            "plabel": tag}
+
+
+def load_with_presentation(lake, filings, values, presentation):
+    source = FakeFundamentalsSource()
+    source.add_quarter(Q, filings=filings, values=values, presentation=presentation)
+    import_fundamentals(lake, source)
+
+
+def rules_file(tmp_path, body):
+    directory = tmp_path / "rules"
+    directory.mkdir(exist_ok=True)
+    (directory / "v1.yaml").write_text(body)
+    return directory
+
+
+def test_statement_filter_skips_a_tag_shown_only_on_another_statement(lake, market_engine, tmp_path):
+    rules = rules_file(tmp_path, "line_items:\n  total_assets:\n    statement: balance_sheet\n    tags: [Assets, AssetsNet]\n")
+    load_with_presentation(
+        lake, [filing("A-1", "2026-11-23 10:00:00")], [value("A-1", "1", tag="Assets"), value("A-1", "2", tag="AssetsNet")],
+        [pre("A-1", "Assets", "IS"), pre("A-1", "AssetsNet", "BS")])
+    build_line_items(lake, rules)
+
+    out = read(lake, market_engine, date(2026, 11, 24))
+
+    assert (out["value"].to_list(), out["tag"].to_list()) == ([Decimal("2")], ["AssetsNet"])
+
+
+def test_tag_with_no_presentation_line_fails_the_statement_filter(lake, market_engine, tmp_path):
+    rules = rules_file(tmp_path, "line_items:\n  total_assets:\n    statement: balance_sheet\n    tags: [Assets]\n")
+    load(lake, [filing("A-1", "2026-11-23 10:00:00")], [value("A-1")])
+    build_line_items(lake, rules)
+
+    assert read(lake, market_engine, date(2026, 11, 24)).height == 0
+
+
+def test_no_statement_filter_ignores_presentation(lake, market_engine, rules):
+    load_with_presentation(lake, [filing("A-1", "2026-11-23 10:00:00")], [value("A-1", "1")], [pre("A-1", "Assets", "CF")])
+    build_line_items(lake, rules)
+
+    assert values_on(lake, market_engine, date(2026, 11, 24)) == [Decimal("1")]
+
+
+def test_unit_filter_ignores_other_units(lake, market_engine, tmp_path):
+    rules = rules_file(tmp_path, "line_items:\n  shares_x:\n    unit: shares\n    tags: [Sh]\n  usd_x:\n    tags: [Sh]\n")
+    load(lake, [filing("A-1", "2026-11-23 10:00:00")], [value("A-1", "5", tag="Sh", uom="shares"), value("A-1", "9", tag="Sh")])
+    build_line_items(lake, rules)
+
+    out = read(lake, market_engine, date(2026, 11, 24), items=["shares_x", "usd_x"]).sort("line_item")
+
+    assert out.select("line_item", "value").rows() == [("shares_x", Decimal("5")), ("usd_x", Decimal("9"))]
+
+
+def test_instant_ignores_durations_and_flow_keeps_annual_and_ytd_apart(lake, market_engine, tmp_path):
+    rules = rules_file(tmp_path, "line_items:\n  total_assets:\n    duration: instant\n    tags: [Assets]\n"
+                                 "  revenue:\n    duration: flow\n    tags: [Revenues]\n")
+    load(lake, [filing("A-1", "2026-11-23 10:00:00")], [
+        value("A-1", "1", qtrs="0"), value("A-1", "2", qtrs="4"),
+        value("A-1", "3", tag="Revenues", qtrs="4"), value("A-1", "4", tag="Revenues", qtrs="3"), value("A-1", "5", tag="Revenues", qtrs="0"),
+    ])
+    build_line_items(lake, rules)
+
+    out = read(lake, market_engine, date(2026, 11, 24), items=["total_assets", "revenue"]).sort(["line_item", "qtrs"])
+
+    assert out.select("line_item", "qtrs", "value").rows() == [
+        ("revenue", 3, Decimal("4")), ("revenue", 4, Decimal("3")), ("total_assets", 0, Decimal("1"))]
+
+
+@pytest.mark.parametrize("field, bad", [("statement", "nope"), ("unit", "eur"), ("duration", "weekly")])
+def test_unknown_statement_unit_or_duration_fails_naming_file_and_line_item(lake, tmp_path, field, bad):
+    rules = rules_file(tmp_path, f"line_items:\n  total_assets:\n    {field}: {bad}\n    tags: [Assets]\n")
+
+    with pytest.raises(LineItemError, match=r"v1.*total_assets"):
+        build_line_items(lake, rules)

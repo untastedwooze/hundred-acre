@@ -4,11 +4,14 @@
 line_items:
   total_assets:
     tags: [Assets, AssetsNet]   # ordered candidates: the first present in a Filing wins
+    statement: balance_sheet    # optional: the tag must be shown on this statement in the Filing's presentation
+    unit: usd                   # optional, default usd: `usd` or `shares`; rows in other units are ignored
+    duration: instant           # optional: `instant` (zero-duration values only) or `flow` (reported durations kept apart)
 ```
 
 A file is never edited once named. Its SHA-256 is stored with the built Line Items (#140 refuses a changed file).
-Unknown keys are refused, so a later field (statement filter, unit, duration kind: #141) cannot be silently ignored by an
-older build. Extend `LineItemRule` and `_parse_line_item` together when adding one.
+Unknown keys and unknown statement, unit or duration values are refused (#141). Extend `LineItemRule`, `_OPTIONAL_FIELDS`
+and `_parse_line_item` together when adding a field.
 """
 
 import hashlib
@@ -21,11 +24,21 @@ from hundred_acre.market.fundamentals.line_items.errors import LineItemError
 
 RULE_FILE_SUFFIXES = (".yaml", ".yml")
 
+# Rule vocabulary -> what the stored data uses: SEC `stmt` codes (pre.txt), SEC `uom` values (num.txt), duration kinds.
+STATEMENTS = {"balance_sheet": "BS", "income_statement": "IS", "comprehensive_income": "CI", "cash_flow": "CF", "equity": "EQ"}
+UNITS = {"usd": "USD", "shares": "shares"}
+DURATIONS = ("instant", "flow")
+DEFAULT_UNIT = "usd"
+_OPTIONAL_FIELDS = {"statement": STATEMENTS, "unit": UNITS, "duration": DURATIONS}
+
 
 @dataclass(frozen=True)
 class LineItemRule:
     name: str
     tags: tuple[str, ...]  # ordered candidates, best first
+    statement: str | None = None  # a STATEMENTS key; None = no presentation filter
+    unit: str = DEFAULT_UNIT  # a UNITS key
+    duration: str | None = None  # "instant" (qtrs = 0) or "flow" (qtrs > 0); None = any
 
 
 @dataclass(frozen=True)
@@ -59,9 +72,12 @@ def _load(path: Path) -> RuleVersion:
 
 def _parse_line_item(version: str, item: object, spec: object) -> LineItemRule:
     where = f"Rule Version {version}, Line Item {item}"
-    if not isinstance(spec, dict) or set(spec) != {"tags"}:
-        raise LineItemError(f"{where}: expected a mapping with only `tags`")
+    if not isinstance(spec, dict) or "tags" not in spec or not set(spec) <= {"tags", *_OPTIONAL_FIELDS}:
+        raise LineItemError(f"{where}: expected a mapping with `tags` and optionally {', '.join(f'`{f}`' for f in _OPTIONAL_FIELDS)}")
+    for field, allowed in _OPTIONAL_FIELDS.items():
+        if field in spec and spec[field] not in allowed:
+            raise LineItemError(f"{where}: unknown {field} {spec[field]!r}; expected one of {', '.join(allowed)}")
     tags = spec["tags"]
     if not isinstance(tags, list) or not tags or not all(isinstance(t, str) and t for t in tags) or len(set(tags)) != len(tags):
         raise LineItemError(f"{where}: `tags` must be a non-empty list of distinct tag names")
-    return LineItemRule(str(item), tuple(tags))
+    return LineItemRule(str(item), tuple(tags), **{f: spec[f] for f in _OPTIONAL_FIELDS if f in spec})

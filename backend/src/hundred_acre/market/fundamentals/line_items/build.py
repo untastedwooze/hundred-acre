@@ -1,7 +1,9 @@
 """Build Line Items from stored Reported Values under each Rule Version (#139).
 
 Within a Filing, for each Line Item, period end and duration, the first candidate tag present wins. Only consolidated
-(no segments, no co-registrant), standard-tag, USD rows from 10-K/10-Q/10-KT/10-QT Filings and their amendments count.
+(no segments, no co-registrant), standard-tag rows from 10-K/10-Q/10-KT/10-QT Filings and their amendments count, in the
+Line Item's unit (USD by default). A Line Item may also require its tag on a statement in the Filing's presentation, and
+a duration kind (instant: zero duration only; flow: any non-zero duration, each kept as its own key).
 Which Filing wins across Filings is decided at read time (read.py), not here: every Filing's choice is stored.
 
 A Rule Version is built from the imported quarters after its recorded `last_quarter` (all of them the first time), in one
@@ -16,7 +18,7 @@ import polars as pl
 
 from hundred_acre.market.fundamentals.importer import ensure_tables as ensure_fundamentals_tables, imported_quarters
 from hundred_acre.market.fundamentals.line_items.errors import LineItemError
-from hundred_acre.market.fundamentals.line_items.rules import RuleVersion, load_rule_versions
+from hundred_acre.market.fundamentals.line_items.rules import STATEMENTS, UNITS, RuleVersion, load_rule_versions
 from hundred_acre.market.fundamentals.line_items.store import ensure_tables
 from hundred_acre.market.fundamentals.source import Quarter
 from hundred_acre.market.lake import Lake, commit
@@ -66,8 +68,10 @@ def _build(lake: Lake, version: RuleVersion) -> None:
 
 
 def _rule_tags(version: RuleVersion) -> pl.DataFrame:
-    rows = [(rule.name, tag, rank) for rule in version.rules for rank, tag in enumerate(rule.tags)]
-    return pl.DataFrame(rows, schema={"line_item": pl.String, "tag": pl.String, "rank": pl.Int32}, orient="row")
+    rows = [(rule.name, tag, rank, STATEMENTS.get(rule.statement), UNITS[rule.unit], rule.duration)
+            for rule in version.rules for rank, tag in enumerate(rule.tags)]
+    schema = {"line_item": pl.String, "tag": pl.String, "rank": pl.Int32, "stmt": pl.String, "uom": pl.String, "duration": pl.String}
+    return pl.DataFrame(rows, schema=schema, orient="row")
 
 
 _INSERT_VALUES = """
@@ -83,7 +87,11 @@ SELECT ?, adsh, line_item, period_end, qtrs, value, tag FROM (
     JOIN rule_tags t ON t.tag = v.tag
     WHERE f.quarter IN (SELECT quarter FROM pending_quarters)
       AND f.form IN (SELECT form FROM line_item_forms)
-      AND v.uom = 'USD' AND NOT v.custom
+      AND v.uom = t.uom AND NOT v.custom
+      AND (t.duration IS NULL OR (t.duration = 'instant') = (v.qtrs = 0))
+      AND (t.stmt IS NULL OR EXISTS (
+          SELECT 1 FROM lake.fundamentals_presentation p
+          WHERE p.adsh = v.adsh AND p.tag = v.tag AND p.version = v.version AND p.stmt = t.stmt))
       AND COALESCE(v.segments, '') = '' AND COALESCE(v.coreg, '') = ''
 ) WHERE pick = 1
 """
