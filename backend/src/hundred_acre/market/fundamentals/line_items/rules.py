@@ -17,6 +17,7 @@ from pathlib import Path
 
 import yaml
 
+from hundred_acre.market.fundamentals.line_items.builtin_rules import BUILTIN_RULES
 from hundred_acre.market.fundamentals.line_items.errors import LineItemError
 
 RULE_FILE_SUFFIXES = (".yaml", ".yml")
@@ -25,7 +26,8 @@ RULE_FILE_SUFFIXES = (".yaml", ".yml")
 @dataclass(frozen=True)
 class LineItemRule:
     name: str
-    tags: tuple[str, ...]  # ordered candidates, best first
+    tags: tuple[str, ...]  # ordered candidates, best first (empty for a built-in rule)
+    builtin: str | None = None  # name of a built-in rule (builtin_rules.py) used in place of `tags`
 
 
 @dataclass(frozen=True)
@@ -59,8 +61,12 @@ def _load(path: Path) -> RuleVersion:
 
 def _parse_line_item(version: str, item: object, spec: object) -> LineItemRule:
     where = f"Rule Version {version}, Line Item {item}"
+    if isinstance(spec, dict) and set(spec) == {"builtin"}:
+        if spec["builtin"] not in BUILTIN_RULES:
+            raise LineItemError(f"{where}: unknown built-in rule {spec['builtin']!r}")
+        return LineItemRule(str(item), (), spec["builtin"])
     if not isinstance(spec, dict) or set(spec) != {"tags"}:
-        raise LineItemError(f"{where}: expected a mapping with only `tags`")
+        raise LineItemError(f"{where}: expected a mapping with only `tags` (or only `builtin`)")
     tags = spec["tags"]
     if not isinstance(tags, list) or not tags or not all(isinstance(t, str) and t for t in tags) or len(set(tags)) != len(tags):
         raise LineItemError(f"{where}: `tags` must be a non-empty list of distinct tag names")

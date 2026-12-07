@@ -15,6 +15,7 @@ from pathlib import Path
 import polars as pl
 
 from hundred_acre.market.fundamentals.importer import ensure_tables as ensure_fundamentals_tables, imported_quarters
+from hundred_acre.market.fundamentals.line_items.builtin_rules import BUILTIN_RULES
 from hundred_acre.market.fundamentals.line_items.errors import LineItemError
 from hundred_acre.market.fundamentals.line_items.rules import RuleVersion, load_rule_versions
 from hundred_acre.market.fundamentals.line_items.store import ensure_tables
@@ -58,7 +59,8 @@ def _build(lake: Lake, version: RuleVersion) -> None:
             else:
                 record = ("INSERT INTO lake.line_items_rule_versions VALUES (?, ?, ?, ?, ?, ?)",
                           [version.name, version.file_hash, BUILD_LOGIC_VERSION, now, now, str(max(pending)) if pending else None])
-            commit(con, (_INSERT_VALUES, [version.name]), record)
+            builtins = [(BUILTIN_RULES[r.builtin], [version.name, version.name]) for r in version.rules if r.builtin]
+            commit(con, (_INSERT_VALUES, [version.name]), *builtins, record)
     except LineItemError:
         raise
     except Exception as exc:
@@ -66,7 +68,7 @@ def _build(lake: Lake, version: RuleVersion) -> None:
 
 
 def _rule_tags(version: RuleVersion) -> pl.DataFrame:
-    rows = [(rule.name, tag, rank) for rule in version.rules for rank, tag in enumerate(rule.tags)]
+    rows = [(rule.name, tag, rank) for rule in version.rules if not rule.builtin for rank, tag in enumerate(rule.tags)]
     return pl.DataFrame(rows, schema={"line_item": pl.String, "tag": pl.String, "rank": pl.Int32}, orient="row")
 
 
