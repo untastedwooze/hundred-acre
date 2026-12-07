@@ -23,27 +23,59 @@ from hundred_acre.market.lake import Lake, commit
 
 log = logging.getLogger(__name__)
 
-BUILD_LOGIC_VERSION = 1  # bump by hand when a code change alters any Rule Version's output (ADR-0011, enforced by #140)
+BUILD_LOGIC_VERSION = 1  # bump by hand when a code change alters any Rule Version's output (ADR-0011)
 LINE_ITEM_FORMS = ("10-K", "10-Q", "10-KT", "10-QT", "10-K/A", "10-Q/A", "10-KT/A", "10-QT/A")
 
 
 def build_line_items(lake: Lake, rules: Path) -> None:
     """Build or extend every Rule Version in the `rules` directory, one atomic commit each.
 
-    Raises LineItemError naming the Rule Version (or file) that is malformed or whose build failed; Rule Versions
-    committed before the failure are kept.
+    A version never built is built across all history; a built one is extended with quarters imported since. A version
+    whose file hash or build-logic version differs from what was stored is refused (nothing written for it) until
+    `rebuild_line_items`. One version's refusal or failure does not stop the others; afterwards one LineItemError names
+    every version that was refused or failed. A malformed file fails before any commit.
     """
     versions = load_rule_versions(rules)  # all files parsed first, so a bad file fails before any commit
+    problems = []
     for version in versions:
-        _build(lake, version)
+        try:
+            _build(lake, version)
+        except LineItemError as exc:
+            problems.append(str(exc))
+    if problems:
+        raise LineItemError("; ".join(problems))
 
 
-def _build(lake: Lake, version: RuleVersion) -> None:
+def rebuild_line_items(lake: Lake, rules: Path, rule_version: str) -> None:
+    """Drop one Rule Version's stored Line Items and build it again from scratch, recording the new hash and build-logic version.
+
+    Other Rule Versions are untouched. The drop and rebuild are one commit. Raises LineItemError for an unknown version.
+    """
+    versions = {v.name: v for v in load_rule_versions(rules)}
+    if rule_version not in versions:
+        raise LineItemError(f"Rule Version {rule_version}: no such file in {rules}")
+    _build(lake, versions[rule_version], rebuild=True)
+
+
+def _build(lake: Lake, version: RuleVersion, rebuild: bool = False) -> None:
     try:
         with lake.connect() as con:
             ensure_fundamentals_tables(con)
             ensure_tables(con)
-            recorded = con.execute("SELECT last_quarter FROM lake.line_items_rule_versions WHERE name = ?", [version.name]).fetchall()
+            recorded = con.execute(
+                "SELECT last_quarter, file_hash, build_logic_version FROM lake.line_items_rule_versions WHERE name = ?", [version.name]
+            ).fetchall()
+            if recorded and not rebuild:
+                _, stored_hash, stored_logic = recorded[0]
+                if stored_hash != version.file_hash:
+                    raise LineItemError(f"Rule Version {version.name}: file changed since it was first built; refusing to extend it "
+                                        "(add a new Rule Version instead of editing one)")
+                if stored_logic != BUILD_LOGIC_VERSION:
+                    raise LineItemError(f"Rule Version {version.name}: built with build-logic version {stored_logic}, current is "
+                                        f"{BUILD_LOGIC_VERSION}; rebuild it explicitly")
+            reset = ((_DELETE_VALUES, [version.name]), (_DELETE_RECORD, [version.name])) if rebuild else ()
+            if rebuild:
+                recorded = []
             last = Quarter.parse(recorded[0][0]) if recorded and recorded[0][0] else None
             pending = [r.quarter for r in imported_quarters(lake) if last is None or r.quarter > last]
             if recorded and not pending:
@@ -58,11 +90,15 @@ def _build(lake: Lake, version: RuleVersion) -> None:
             else:
                 record = ("INSERT INTO lake.line_items_rule_versions VALUES (?, ?, ?, ?, ?, ?)",
                           [version.name, version.file_hash, BUILD_LOGIC_VERSION, now, now, str(max(pending)) if pending else None])
-            commit(con, (_INSERT_VALUES, [version.name]), record)
+            commit(con, *reset, (_INSERT_VALUES, [version.name]), record)
     except LineItemError:
         raise
     except Exception as exc:
         raise LineItemError(f"Rule Version {version.name}: build failed: {exc}") from exc
+
+
+_DELETE_VALUES = "DELETE FROM lake.line_items_values WHERE rule_version = ?"
+_DELETE_RECORD = "DELETE FROM lake.line_items_rule_versions WHERE name = ?"
 
 
 def _rule_tags(version: RuleVersion) -> pl.DataFrame:
