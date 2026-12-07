@@ -11,7 +11,7 @@ stored before `source_line` existed have none; among those the greater value win
 """
 
 from collections.abc import Sequence
-from datetime import date
+from datetime import date, datetime
 
 import polars as pl
 from sqlalchemy import Engine
@@ -26,17 +26,30 @@ _COLUMNS = (
 )
 
 
+def regular_session_open(engine: Engine, as_of: date) -> datetime:
+    """The regular-session open (UTC) of trading day `as_of`: a Filing is Known From that day only if accepted strictly before it.
+
+    Shared by every point-in-time read (Reported Values, Line Items). Raises ValueError when `as_of` is not a trading day.
+    """
+    day = read_trading_calendar(engine, as_of, as_of)
+    if not day.height:
+        raise ValueError(f"{as_of} is not a trading day in the Trading Calendar")
+    return day["open"][0]
+
+
+def pad_ciks(ciks: Sequence[str | int]) -> list[str]:
+    """CIKs in the Issuers table's format: bare or zero-padded in, 10-digit zero-padded text out."""
+    return [str(c).zfill(10) for c in ciks]
+
+
 def read_reported_values(lake: Lake, engine: Engine, ciks: Sequence[str], tags: Sequence[str], as_of: date) -> pl.DataFrame:
     """The winning Reported Value per reporting key as of trading day `as_of`, with its Filing's details.
 
     `ciks` may be bare or zero-padded. Unknown CIKs or tags, or a day before any Filing, give an empty frame.
     Raises ValueError when `as_of` is not a trading day in the Trading Calendar.
     """
-    day = read_trading_calendar(engine, as_of, as_of)
-    if not day.height:
-        raise ValueError(f"{as_of} is not a trading day in the Trading Calendar")
-    opens_at = day["open"][0]
-    padded = [str(c).zfill(10) for c in ciks]
+    opens_at = regular_session_open(engine, as_of)
+    padded = pad_ciks(ciks)
     with lake.connect() as con:
         ensure_tables(con)
         con.register("wanted_ciks", pl.DataFrame({"cik": padded}, schema={"cik": pl.String}).to_arrow())

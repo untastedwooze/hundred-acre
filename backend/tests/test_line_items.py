@@ -1,0 +1,229 @@
+from datetime import date, datetime, timezone
+from decimal import Decimal
+
+import pytest
+
+from hundred_acre.market.fundamentals import FakeFundamentalsSource, Quarter, import_fundamentals
+from hundred_acre.market.fundamentals.line_items import LineItemError, build_line_items, read_line_items
+from hundred_acre.market.trading_calendar import generate_calendar
+
+Q = Quarter(2026, 4)
+RULES_V1 = """\
+line_items:
+  total_assets:
+    tags: [Assets, AssetsNet]
+  revenue:
+    tags: [RevenueFromContractWithCustomerExcludingAssessedTax, Revenues]
+"""
+
+
+@pytest.fixture(autouse=True)
+def calendar(market_engine):
+    generate_calendar(market_engine, date(2026, 11, 1), date(2026, 12, 31))
+
+
+@pytest.fixture
+def rules(tmp_path):
+    directory = tmp_path / "rules"
+    directory.mkdir()
+    (directory / "v1.yaml").write_text(RULES_V1)
+    return directory
+
+
+def filing(adsh, accepted, cik="320193", form="10-K", **kw):
+    return {"adsh": adsh, "cik": cik, "form": form, "period": "20251231", "fy": "2025", "fp": "FY",
+            "filed": accepted[:10].replace("-", ""), "accepted": accepted, "prevrpt": "0", "detail": "1", **kw}
+
+
+def value(adsh, v="100", tag="Assets", **kw):
+    return {"adsh": adsh, "tag": tag, "version": "us-gaap/2025", "ddate": "20251231", "qtrs": "0", "uom": "USD",
+            "segments": "", "coreg": "", "value": v, **kw}
+
+
+def load(lake, filings, values, quarter=Q, source=None):
+    source = source or FakeFundamentalsSource()
+    source.add_quarter(quarter, filings=filings, values=values)
+    import_fundamentals(lake, source)
+    return source
+
+
+def read(lake, engine, day, items=("total_assets",), ciks=("320193",), rule_version="v1"):
+    return read_line_items(lake, engine, list(ciks), list(items), day, rule_version)
+
+
+def values_on(lake, engine, day, **kw):
+    return read(lake, engine, day, **kw)["value"].to_list()
+
+
+def test_first_candidate_tag_wins_and_row_carries_tag_and_filing(lake, market_engine, rules):
+    load(lake, [filing("A-1", "2026-11-23 10:00:00")], [value("A-1", "1", tag="AssetsNet"), value("A-1", "2", tag="Assets")])
+    build_line_items(lake, rules)
+
+    out = read(lake, market_engine, date(2026, 11, 24))
+
+    assert out.height == 1
+    row = out.row(0, named=True)
+    assert (row["cik"], row["line_item"], row["period_end"], row["qtrs"]) == ("0000320193", "total_assets", date(2025, 12, 31), 0)
+    assert (row["value"], row["tag"]) == (Decimal("2"), "Assets")
+    assert (row["adsh"], row["form"], row["fiscal_year"], row["fiscal_period"], row["filing_date"]) == (
+        "A-1", "10-K", 2025, "FY", date(2026, 11, 23))
+    assert row["accepted_at"] == datetime(2026, 11, 23, 15, 0, tzinfo=timezone.utc)
+
+
+def test_later_candidate_used_when_earlier_absent(lake, market_engine, rules):
+    load(lake, [filing("A-1", "2026-11-23 10:00:00")], [value("A-1", "7", tag="AssetsNet")])
+    build_line_items(lake, rules)
+
+    out = read(lake, market_engine, date(2026, 11, 24))
+
+    assert out["value"].to_list() == [Decimal("7")] and out["tag"].to_list() == ["AssetsNet"]
+
+
+def test_segment_coreg_non_usd_and_custom_rows_are_ignored_and_no_match_gives_no_row(lake, market_engine, rules):
+    load(lake, [filing("A-1", "2026-11-23 10:00:00")], [
+        value("A-1", "1", segments="Product=Phone;"), value("A-1", "2", coreg="0000000123"), value("A-1", "3", uom="EUR"),
+        value("A-1", "4", version="A-1"), value("A-1", "5", tag="Unrelated"),
+    ])
+    build_line_items(lake, rules)
+
+    assert read(lake, market_engine, date(2026, 11, 24), items=["total_assets", "revenue"]).height == 0
+
+
+def test_only_annual_and_quarterly_forms_and_their_amendments_make_line_items(lake, market_engine, rules):
+    forms = ["10-K", "10-K/A", "10-Q", "10-Q/A", "10-KT", "10-KT/A", "10-QT", "10-QT/A", "20-F", "8-K", "40-F"]
+    filings = [filing(f"A-{i}", "2026-11-23 10:00:00", cik=str(100 + i), form=f) for i, f in enumerate(forms)]
+    load(lake, filings, [value(f"A-{i}") for i in range(len(forms))])
+    build_line_items(lake, rules)
+
+    out = read(lake, market_engine, date(2026, 11, 24), ciks=[str(100 + i) for i in range(len(forms))])
+
+    assert sorted(out["adsh"].to_list()) == sorted(f"A-{i}" for i in range(8))
+
+
+def test_every_period_a_filing_reports_is_built_and_durations_stay_apart(lake, market_engine, rules):
+    load(lake, [filing("A-1", "2026-11-23 10:00:00")], [
+        value("A-1", "1"), value("A-1", "2", ddate="20241231"), value("A-1", "3", tag="Revenues", qtrs="4"),
+        value("A-1", "4", tag="Revenues", qtrs="1", ddate="20250930"), value("A-1", "5", tag="Revenues", qtrs="3", ddate="20250930"),
+    ])
+    build_line_items(lake, rules)
+
+    out = read(lake, market_engine, date(2026, 11, 24), items=["total_assets", "revenue"]).sort(["line_item", "period_end", "qtrs"])
+
+    assert out.select("line_item", "period_end", "qtrs", "value").rows() == [
+        ("revenue", date(2025, 9, 30), 1, Decimal("4")), ("revenue", date(2025, 9, 30), 3, Decimal("5")),
+        ("revenue", date(2025, 12, 31), 4, Decimal("3")),
+        ("total_assets", date(2024, 12, 31), 0, Decimal("2")), ("total_assets", date(2025, 12, 31), 0, Decimal("1")),
+    ]
+
+
+def test_amendment_replaces_original_only_once_known(lake, market_engine, rules):
+    load(lake, [filing("A-1", "2026-11-23 10:00:00"), filing("A-2", "2026-11-30 10:00:00", form="10-K/A")],
+         [value("A-1", "100"), value("A-2", "110")])
+    build_line_items(lake, rules)
+
+    assert values_on(lake, market_engine, date(2026, 11, 30)) == [Decimal("100")]
+    assert values_on(lake, market_engine, date(2026, 12, 1)) == [Decimal("110")]
+
+
+def test_restatement_with_a_different_tag_replaces_from_the_later_filings_known_from(lake, market_engine, rules):
+    revenue = "RevenueFromContractWithCustomerExcludingAssessedTax"
+    load(lake, [filing("A-1", "2026-11-23 10:00:00"), filing("A-2", "2026-12-08 10:00:00", fy="2026")],
+         [value("A-1", "100", tag="Revenues", qtrs="4"), value("A-2", "90", tag=revenue, qtrs="4")])
+    build_line_items(lake, rules)
+
+    before = read(lake, market_engine, date(2026, 12, 8), items=["revenue"])
+    after = read(lake, market_engine, date(2026, 12, 9), items=["revenue"])
+
+    assert (before["value"].to_list(), before["tag"].to_list()) == ([Decimal("100")], ["Revenues"])
+    assert (after["value"].to_list(), after["tag"].to_list()) == ([Decimal("90")], [revenue])
+
+
+@pytest.mark.parametrize("accepted, known_day", [
+    ("2026-11-20 09:29:00", date(2026, 11, 20)),
+    ("2026-11-20 09:31:00", date(2026, 11, 23)),
+    ("2026-11-20 18:00:00", date(2026, 11, 23)),
+    ("2026-11-25 17:00:00", date(2026, 11, 27)),
+])
+def test_open_boundary(lake, market_engine, rules, accepted, known_day):
+    load(lake, [filing("A-1", accepted)], [value("A-1")])
+    build_line_items(lake, rules)
+
+    days = [date(2026, 11, 20), date(2026, 11, 23), date(2026, 11, 25), date(2026, 11, 27), date(2026, 11, 30)]
+    assert [d for d in days if read(lake, market_engine, d).height] == [d for d in days if d >= known_day]
+
+
+def test_ties_break_by_accession_number(lake, market_engine, rules):
+    load(lake, [filing("A-2", "2026-11-23 10:00:00"), filing("A-1", "2026-11-23 10:00:00")], [value("A-2", "2"), value("A-1", "1")])
+    build_line_items(lake, rules)
+
+    assert values_on(lake, market_engine, date(2026, 11, 24)) == [Decimal("2")]
+
+
+def test_empty_results_for_unknown_cik_or_line_item_early_day_and_empty_lake(lake, market_engine, rules):
+    build_line_items(lake, rules)
+    assert read(lake, market_engine, date(2026, 11, 24)).height == 0
+
+    load(lake, [filing("A-1", "2026-11-23 10:00:00")], [value("A-1")])
+    build_line_items(lake, rules)
+
+    assert read(lake, market_engine, date(2026, 11, 24), ciks=["1"]).height == 0
+    assert read(lake, market_engine, date(2026, 11, 24), items=["nope"]).height == 0
+    assert read(lake, market_engine, date(2026, 11, 23)).height == 0
+    assert read(lake, market_engine, date(2026, 11, 24), ciks=[], items=[]).height == 0
+
+
+def test_unbuilt_rule_version_and_non_trading_day_raise(lake, market_engine, rules):
+    load(lake, [filing("A-1", "2026-11-23 10:00:00")], [value("A-1")])
+    build_line_items(lake, rules)
+
+    with pytest.raises(LineItemError, match="v9"):
+        read(lake, market_engine, date(2026, 11, 24), rule_version="v9")
+    with pytest.raises(ValueError, match="trading day"):
+        read(lake, market_engine, date(2026, 11, 28))
+
+
+def test_building_twice_stores_nothing_new_and_picks_up_new_quarters(lake, market_engine, rules):
+    source = load(lake, [filing("A-1", "2026-11-23 10:00:00")], [value("A-1", "1")])
+    build_line_items(lake, rules)
+    first = read(lake, market_engine, date(2026, 12, 1))
+    build_line_items(lake, rules)
+
+    assert read(lake, market_engine, date(2026, 12, 1)).equals(first)
+
+    load(lake, [filing("B-1", "2026-12-02 10:00:00", cik="999")], [value("B-1", "5")], quarter=Quarter(2027, 1), source=source)
+    build_line_items(lake, rules)
+
+    assert values_on(lake, market_engine, date(2026, 12, 3), ciks=["320193", "999"]) == [Decimal("5"), Decimal("1")]  # ordered by CIK
+
+
+def test_failure_partway_leaves_no_partial_line_items(lake, market_engine, rules, monkeypatch):
+    from hundred_acre.market.fundamentals.line_items import build as build_module
+
+    load(lake, [filing("A-1", "2026-11-23 10:00:00")], [value("A-1")])
+    real_commit = build_module.commit
+    monkeypatch.setattr(build_module, "commit", lambda con, *statements: real_commit(con, *statements, "SELECT error('boom')"))
+
+    with pytest.raises(LineItemError, match="v1"):
+        build_line_items(lake, rules)
+
+    monkeypatch.undo()
+    with pytest.raises(LineItemError, match="v1"):  # nothing was recorded either
+        read(lake, market_engine, date(2026, 11, 24))
+    build_line_items(lake, rules)
+    assert values_on(lake, market_engine, date(2026, 11, 24)) == [Decimal("100")]
+
+
+def test_ciks_accepted_bare_or_padded_and_returned_padded_with_exact_decimals(lake, market_engine, rules):
+    load(lake, [filing("A-1", "2026-11-23 10:00:00", cik="0000320193")], [value("A-1", "123456789012345678.1234")])
+    build_line_items(lake, rules)
+
+    for cik in ("320193", "0000320193", 320193):
+        out = read(lake, market_engine, date(2026, 11, 24), ciks=[cik])
+        assert out["cik"].to_list() == ["0000320193"] and out["value"].to_list() == [Decimal("123456789012345678.1234")]
+
+
+def test_malformed_rule_file_is_refused_naming_it(lake, rules):
+    (rules / "v2.yaml").write_text("line_items:\n  total_assets:\n    tags: []\n")
+
+    with pytest.raises(LineItemError, match="v2"):
+        build_line_items(lake, rules)
