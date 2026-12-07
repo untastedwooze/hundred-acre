@@ -229,6 +229,97 @@ def test_malformed_rule_file_is_refused_naming_it(lake, rules):
         build_line_items(lake, rules)
 
 
+RULES_V2 = RULES_V1.replace("[Assets, AssetsNet]", "[AssetsNet, Assets]")
+
+
+def two_versions(rules):
+    (rules / "v2.yaml").write_text(RULES_V2)
+
+
+def test_rule_versions_build_side_by_side_and_differ_for_the_same_key(lake, market_engine, rules):
+    two_versions(rules)
+    load(lake, [filing("A-1", "2026-11-23 10:00:00")], [value("A-1", "1", tag="AssetsNet"), value("A-1", "2", tag="Assets")])
+    build_line_items(lake, rules)
+
+    assert values_on(lake, market_engine, date(2026, 11, 24), rule_version="v1") == [Decimal("2")]
+    assert values_on(lake, market_engine, date(2026, 11, 24), rule_version="v2") == [Decimal("1")]
+
+
+def test_new_quarter_extends_every_rule_version_and_leaves_earlier_days_unchanged(lake, market_engine, rules):
+    two_versions(rules)
+    source = load(lake, [filing("A-1", "2026-11-23 10:00:00")], [value("A-1", "1")])
+    build_line_items(lake, rules)
+    earlier = {v: read(lake, market_engine, date(2026, 12, 1), rule_version=v) for v in ("v1", "v2")}
+
+    load(lake, [filing("B-1", "2026-12-02 10:00:00", cik="999")], [value("B-1", "5")], quarter=Quarter(2027, 1), source=source)
+    build_line_items(lake, rules)
+
+    for v in ("v1", "v2"):
+        assert read(lake, market_engine, date(2026, 12, 1), rule_version=v).equals(earlier[v])
+        assert values_on(lake, market_engine, date(2026, 12, 3), ciks=["999"], rule_version=v) == [Decimal("5")]
+
+
+def test_changed_file_is_refused_and_nothing_is_written_for_that_version(lake, market_engine, rules):
+    source = load(lake, [filing("A-1", "2026-11-23 10:00:00")], [value("A-1", "1")])
+    build_line_items(lake, rules)
+    (rules / "v1.yaml").write_text(RULES_V1 + "# edited\n")
+    load(lake, [filing("B-1", "2026-12-02 10:00:00", cik="999")], [value("B-1", "5")], quarter=Quarter(2027, 1), source=source)
+
+    with pytest.raises(LineItemError, match="v1"):
+        build_line_items(lake, rules)
+
+    assert read(lake, market_engine, date(2026, 12, 3), ciks=["999"]).height == 0
+
+
+def test_changed_build_logic_version_is_refused_until_explicit_rebuild_of_that_version_only(lake, market_engine, rules, monkeypatch):
+    from hundred_acre.market.fundamentals.line_items import build as build_module, rebuild_line_items
+
+    two_versions(rules)
+    source = load(lake, [filing("A-1", "2026-11-23 10:00:00")], [value("A-1", "1", tag="AssetsNet"), value("A-1", "2", tag="Assets")])
+    build_line_items(lake, rules)
+    monkeypatch.setattr(build_module, "BUILD_LOGIC_VERSION", build_module.BUILD_LOGIC_VERSION + 1)
+    load(lake, [filing("B-1", "2026-12-02 10:00:00", cik="999")], [value("B-1", "5")], quarter=Quarter(2027, 1), source=source)
+
+    with pytest.raises(LineItemError) as refused:
+        build_line_items(lake, rules)
+    assert "v1" in str(refused.value) and "v2" in str(refused.value)
+
+    rebuild_line_items(lake, rules, "v1")
+
+    assert values_on(lake, market_engine, date(2026, 12, 3), ciks=["320193"], rule_version="v1") == [Decimal("2")]
+    assert values_on(lake, market_engine, date(2026, 12, 3), ciks=["999"], rule_version="v1") == [Decimal("5")]
+    assert values_on(lake, market_engine, date(2026, 12, 3), ciks=["999"], rule_version="v2") == []
+    with pytest.raises(LineItemError) as still:  # v1 is fine now; v2 is still refused
+        build_line_items(lake, rules)
+    assert "v2" in str(still.value) and "v1" not in str(still.value)
+    rebuild_line_items(lake, rules, "v2")
+    build_line_items(lake, rules)
+    assert values_on(lake, market_engine, date(2026, 12, 3), ciks=["999"], rule_version="v2") == [Decimal("5")]
+    assert values_on(lake, market_engine, date(2026, 12, 3), ciks=["320193"], rule_version="v2") == [Decimal("1")]
+
+
+def test_refusal_does_not_stop_other_versions_and_error_names_every_refused_version(lake, market_engine, rules):
+    two_versions(rules)
+    (rules / "v3.yaml").write_text(RULES_V1)
+    source = load(lake, [filing("A-1", "2026-11-23 10:00:00")], [value("A-1", "1")])
+    build_line_items(lake, rules)
+    (rules / "v1.yaml").write_text(RULES_V1 + "# a\n")
+    (rules / "v3.yaml").write_text(RULES_V1 + "# b\n")
+    load(lake, [filing("B-1", "2026-12-02 10:00:00", cik="999")], [value("B-1", "5")], quarter=Quarter(2027, 1), source=source)
+
+    with pytest.raises(LineItemError) as refused:
+        build_line_items(lake, rules)
+
+    assert "v1" in str(refused.value) and "v3" in str(refused.value) and "v2" not in str(refused.value)
+    assert values_on(lake, market_engine, date(2026, 12, 3), ciks=["999"], rule_version="v2") == [Decimal("5")]
+
+
+def test_rebuild_of_an_unknown_rule_version_is_refused(lake, rules):
+    from hundred_acre.market.fundamentals.line_items import rebuild_line_items
+
+    with pytest.raises(LineItemError, match="v9"):
+        rebuild_line_items(lake, rules, "v9")
+
 def pre(adsh, tag, stmt, version="us-gaap/2025"):
     return {"adsh": adsh, "report": "2", "line": "1", "stmt": stmt, "inpth": "0", "rfile": "H", "tag": tag, "version": version,
             "plabel": tag}
