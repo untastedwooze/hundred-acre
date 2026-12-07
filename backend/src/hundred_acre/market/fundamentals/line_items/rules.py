@@ -20,6 +20,7 @@ from pathlib import Path
 
 import yaml
 
+from hundred_acre.market.fundamentals.line_items.builtin_rules import BUILTIN_RULES
 from hundred_acre.market.fundamentals.line_items.errors import LineItemError
 
 RULE_FILE_SUFFIXES = (".yaml", ".yml")
@@ -39,6 +40,7 @@ class LineItemRule:
     statement: str | None = None  # a STATEMENTS key; None = no presentation filter
     unit: str = DEFAULT_UNIT  # a UNITS key
     duration: str | None = None  # "instant" (qtrs = 0) or "flow" (qtrs > 0); None = any
+    builtin: str | None = None  # name of a built-in rule (builtin_rules.py) used in place of `tags`
 
 
 @dataclass(frozen=True)
@@ -72,6 +74,10 @@ def _load(path: Path) -> RuleVersion:
 
 def _parse_line_item(version: str, item: object, spec: object) -> LineItemRule:
     where = f"Rule Version {version}, Line Item {item}"
+    if isinstance(spec, dict) and set(spec) == {"builtin"}:
+        if spec["builtin"] not in BUILTIN_RULES:
+            raise LineItemError(f"{where}: unknown built-in rule {spec['builtin']!r}")
+        return LineItemRule(str(item), (), builtin=spec["builtin"])
     if not isinstance(spec, dict) or "tags" not in spec or not set(spec) <= {"tags", *_OPTIONAL_FIELDS}:
         raise LineItemError(f"{where}: expected a mapping with `tags` and optionally {', '.join(f'`{f}`' for f in _OPTIONAL_FIELDS)}")
     for field, allowed in _OPTIONAL_FIELDS.items():

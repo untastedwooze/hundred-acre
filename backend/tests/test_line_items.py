@@ -305,3 +305,87 @@ def test_unknown_statement_unit_or_duration_fails_naming_file_and_line_item(lake
 
     with pytest.raises(LineItemError, match=r"v1.*total_assets"):
         build_line_items(lake, rules)
+
+
+RULES_SHARES = """\
+line_items:
+  shares_outstanding:
+    builtin: shares_outstanding
+"""
+
+
+@pytest.fixture
+def shares_rules(tmp_path):
+    directory = tmp_path / "shares_rules"
+    directory.mkdir()
+    (directory / "v1.yaml").write_text(RULES_SHARES)
+    return directory
+
+
+def shares(adsh, v, segments="", **kw):
+    return value(adsh, v, tag="CommonStockSharesOutstanding", uom="shares", segments=segments, **kw)
+
+
+def shares_on(lake, engine, day="2026-11-24"):
+    return read(lake, engine, date.fromisoformat(day), items=["shares_outstanding"])
+
+
+def test_shares_outstanding_uses_consolidated_value_even_when_per_class_values_present(lake, market_engine, shares_rules):
+    load(lake, [filing("A-1", "2026-11-23 10:00:00")], [
+        shares("A-1", "300"), shares("A-1", "100", "ClassOfStock=ClassAMember;"), shares("A-1", "150", "ClassOfStock=ClassBMember;"),
+    ])
+    build_line_items(lake, shares_rules)
+
+    out = shares_on(lake, market_engine)
+
+    assert out["value"].to_list() == [Decimal("300")] and out["tag"].to_list() == ["CommonStockSharesOutstanding"]
+
+
+def test_dual_class_filing_with_only_per_class_values_gives_their_sum(lake, market_engine, shares_rules):
+    load(lake, [filing("A-1", "2026-11-23 10:00:00")], [
+        shares("A-1", "100", "ClassOfStock=ClassAMember;"), shares("A-1", "150", "ClassOfStock=ClassBMember;"),
+    ])
+    build_line_items(lake, shares_rules)
+
+    assert shares_on(lake, market_engine)["value"].to_list() == [Decimal("250")]
+
+
+def test_other_dimensions_are_not_summed(lake, market_engine, shares_rules):
+    load(lake, [filing("A-1", "2026-11-23 10:00:00"), filing("A-2", "2026-11-23 10:00:00", cik="999")], [
+        shares("A-1", "100", "ClassOfStock=ClassAMember;"), shares("A-1", "7", "EquityComponents=CommonStockMember;"),
+        shares("A-1", "9", "ClassOfStock=ClassBMember;EquityComponents=CommonStockMember;"),
+        shares("A-2", "7", "EquityComponents=CommonStockMember;"),
+    ])
+    build_line_items(lake, shares_rules)
+
+    out = read(lake, market_engine, date(2026, 11, 24), items=["shares_outstanding"], ciks=["320193", "999"])
+
+    assert out.select("cik", "value").rows() == [("0000320193", Decimal("100"))]
+
+
+def test_shares_sum_is_per_period_and_wins_point_in_time_like_any_line_item(lake, market_engine, shares_rules):
+    load(lake, [filing("A-1", "2026-11-23 10:00:00"), filing("A-2", "2026-11-30 10:00:00", form="10-K/A")], [
+        shares("A-1", "100", "ClassOfStock=ClassAMember;"), shares("A-1", "150", "ClassOfStock=ClassBMember;"),
+        shares("A-1", "80", "ClassOfStock=ClassAMember;", ddate="20241231"),
+        shares("A-2", "260"),
+    ])
+    build_line_items(lake, shares_rules)
+
+    assert shares_on(lake, market_engine, "2026-11-30").sort("period_end")["value"].to_list() == [Decimal("80"), Decimal("250")]
+    assert shares_on(lake, market_engine, "2026-12-01").sort("period_end")["value"].to_list() == [Decimal("80"), Decimal("260")]
+
+
+def test_non_share_units_are_ignored_for_shares_outstanding(lake, market_engine, shares_rules):
+    load(lake, [filing("A-1", "2026-11-23 10:00:00")], [value("A-1", "5", tag="CommonStockSharesOutstanding")])
+    build_line_items(lake, shares_rules)
+
+    assert shares_on(lake, market_engine).height == 0
+
+
+def test_unknown_builtin_rule_fails_the_build_naming_it(lake, tmp_path):
+    directory = tmp_path / "bad"
+    directory.mkdir()
+    (directory / "v3.yaml").write_text("line_items:\n  shares_outstanding:\n    builtin: nonsense_rule\n")
+
+    with pytest.raises(LineItemError, match="nonsense_rule"):
+        build_line_items(lake, directory)
