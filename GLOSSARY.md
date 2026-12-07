@@ -134,6 +134,18 @@ _Avoid_: Filing date, as-of date, publication date
 One number as an Issuer reported it in one Filing, for one reporting concept, period and unit. When several Filings report the same thing, the one Known From most recently, as of the day it is read, wins. Amendments and restated prior-year comparatives therefore replace earlier values from the day they become known, without erasing them.
 _Avoid_: Fact, datapoint, financial
 
+**Line Item**:
+A named accounting quantity that means the same thing for every Issuer, such as total assets or revenue, taken from one or more Reported Values whatever tags the Issuer used for it.
+_Avoid_: Concept, metric, field, standardized tag
+
+**Line Item Rules**:
+The ordered choice of tags that decides, within one Filing, which Reported Value gives each Line Item. The Line Item known on a trading day comes from the Filing Known From most recently, as for Reported Values.
+_Avoid_: Concept mapping, mapping, taxonomy
+
+**Rule Version**:
+A named edition of the Line Item Rules that never changes once named. Line Items are kept under every Rule Version, so any backtest can name the Rule Version it reads.
+_Avoid_: Mapping version, commit
+
 ### Massive access
 
 **Request Engine**:
