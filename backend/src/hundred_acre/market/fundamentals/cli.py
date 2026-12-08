@@ -103,7 +103,7 @@ def _line_items_build(lake: Lake, rebuild: str | None) -> int:
         else:
             results = _line_items.build_line_items(lake, rules)
     except LineItemError as exc:
-        for name, status in getattr(exc, "results", []):
+        for name, status in exc.results:
             print(f"{name}: {status}")
         print(f"market: line-items build failed: {exc}", file=sys.stderr)
         return 1

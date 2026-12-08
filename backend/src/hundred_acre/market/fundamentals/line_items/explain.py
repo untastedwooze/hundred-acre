@@ -104,7 +104,7 @@ def _loss_reason(rule, tags, w, tag, tag_version, custom, uom, qualified, on_sta
         return f"wrong unit ({uom}, expected {expected})"
     if rule.statement and (tag, tag_version) not in on_statement:
         return f"wrong statement (not shown on the {rule.statement.replace('_', ' ')} in this Filing)"
-    if tag != w["tag"] and tags.index(tag) > tags.index(w["tag"]):
+    if tag != w["tag"] and tag in tags and w["tag"] in tags and tags.index(tag) > tags.index(w["tag"]):
         return f"lower in the rule order than {w['tag']}"
     return None
 

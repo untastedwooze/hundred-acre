@@ -20,6 +20,8 @@ from hundred_acre.market.fundamentals.source import Quarter
 from hundred_acre.market.lake import Lake
 
 IDENTITY_TOLERANCE = 0.01  # relative to total assets
+# Line Items whose value is dated at the cover page (after the fiscal period end), so coverage accepts a later period end.
+COVER_PAGE_LINE_ITEMS = ("shares_outstanding",)
 
 
 @dataclass(frozen=True)
@@ -81,7 +83,7 @@ def line_item_status(lake: Lake, engine: Engine, rule_version: str) -> LineItemS
         if rule_version not in {r[0] for r in records}:
             raise LineItemError(f"Rule Version {rule_version} has not been built")
         con.register("universe", pl.DataFrame({"cik": universe}, schema={"cik": pl.String}).to_arrow())
-        coverage = con.execute(_COVERAGE, [rule_version, rule_version]).fetchall()
+        coverage = con.execute(_COVERAGE, [rule_version, rule_version, list(COVER_PAGE_LINE_ITEMS)]).fetchall()
         breaks = con.execute(_BREAKS, [rule_version, IDENTITY_TOLERANCE]).fetchall()
     versions = []
     for name, first, last, quarter in records:
@@ -98,28 +100,39 @@ items AS (SELECT DISTINCT line_item FROM lake.line_items_values WHERE rule_versi
 SELECT i.line_item, f.fiscal_year, count(*) AS filings,
        count(*) FILTER (WHERE EXISTS (
            SELECT 1 FROM lake.line_items_values l
-           WHERE l.rule_version = ? AND l.adsh = f.adsh AND l.line_item = i.line_item AND l.period_end = f.period_end)) AS with_value
+           WHERE l.rule_version = ? AND l.adsh = f.adsh AND l.line_item = i.line_item AND (l.period_end = f.period_end OR (list_contains(?, l.line_item) AND l.period_end >= f.period_end)))) AS with_value
 FROM filings f CROSS JOIN items i
 WHERE f.fiscal_year IS NOT NULL
 GROUP BY i.line_item, f.fiscal_year
 ORDER BY i.line_item, f.fiscal_year
 """
 
+# The same winner read.py picks: per Issuer, Line Item, period end and duration, the latest-accepted Filing. A superseded
+# Filing's values are not checked. `equity_tag` says whether the chosen equity already includes noncontrolling interest.
 _BREAKS = f"""
 WITH filings AS ({_UNIVERSE_10K}),
+winners AS (
+    SELECT * FROM (
+        SELECT l.*, f2.cik AS win_cik,
+               row_number() OVER (PARTITION BY f2.cik, l.line_item, l.period_end, l.qtrs ORDER BY f2.accepted_at DESC, f2.adsh DESC) AS rank
+        FROM lake.line_items_values l JOIN lake.fundamentals_filings f2 ON f2.adsh = l.adsh
+        WHERE l.rule_version = ? AND l.qtrs = 0 AND l.line_item IN ('total_assets', 'total_liabilities', 'stockholders_equity')
+    ) WHERE rank = 1
+),
 picked AS (
     SELECT f.adsh, f.cik, f.fiscal_year, f.period_end,
-           max(l.value) FILTER (WHERE l.line_item = 'total_assets') AS assets,
-           max(l.value) FILTER (WHERE l.line_item = 'total_liabilities') AS liabilities,
-           max(l.value) FILTER (WHERE l.line_item = 'stockholders_equity') AS equity
-    FROM filings f JOIN lake.line_items_values l
-      ON l.adsh = f.adsh AND l.period_end = f.period_end AND l.qtrs = 0 AND l.rule_version = ?
+           max(w.value) FILTER (WHERE w.line_item = 'total_assets') AS assets,
+           max(w.value) FILTER (WHERE w.line_item = 'total_liabilities') AS liabilities,
+           max(w.value) FILTER (WHERE w.line_item = 'stockholders_equity') AS equity,
+           max(w.tag) FILTER (WHERE w.line_item = 'stockholders_equity') AS equity_tag
+    FROM filings f JOIN winners w ON w.adsh = f.adsh AND w.period_end = f.period_end
     GROUP BY f.adsh, f.cik, f.fiscal_year, f.period_end
 ),
 with_nci AS (
     SELECT p.*, (SELECT max(v.value) FROM lake.fundamentals_reported_values v
                  WHERE v.adsh = p.adsh AND v.tag = 'MinorityInterest' AND NOT v.custom AND v.uom = 'USD' AND v.qtrs = 0
-                   AND v.period_end = p.period_end AND COALESCE(v.segments, '') = '' AND COALESCE(v.coreg, '') = '') AS nci
+                   AND v.period_end = p.period_end AND COALESCE(v.segments, '') = '' AND COALESCE(v.coreg, '') = ''
+                   AND p.equity_tag NOT LIKE '%IncludingPortionAttributableToNoncontrollingInterest%') AS nci
     FROM picked p WHERE assets IS NOT NULL AND liabilities IS NOT NULL AND equity IS NOT NULL
 )
 SELECT adsh, cik, fiscal_year, period_end, assets, liabilities, equity, nci FROM with_nci

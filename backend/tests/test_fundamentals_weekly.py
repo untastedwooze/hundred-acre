@@ -74,3 +74,10 @@ def test_scheduler_container_receives_sec_user_agent_through_the_shared_backend_
     yaml = pytest.importorskip("yaml")
     compose = yaml.safe_load((Path(__file__).resolve().parents[2] / "compose.yaml").read_text())
     assert "SEC_USER_AGENT" in compose["services"]["scheduler"]["environment"]
+
+
+def test_failed_fundamentals_import_skips_the_line_item_build(market_engine, lake, monkeypatch):
+    built = []
+    monkeypatch.setattr(jobs, "build_line_items", lambda *a, **k: built.append(1))
+    jobs.run_weekly(FakeMarketDataSource(), MON, engine=market_engine, lake=lake, fundamentals_source=Exploding())
+    assert built == []
