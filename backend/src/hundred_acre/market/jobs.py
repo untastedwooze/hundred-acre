@@ -15,6 +15,7 @@ from hundred_acre.market.factors import (
     FrenchDataLibrarySource, ReferenceFactorSource, import_reference_factor_returns, refresh_factor_exposures,
 )
 from hundred_acre.market.fundamentals import FundamentalsSource, SecFundamentalsSource, import_fundamentals
+from hundred_acre.market.fundamentals.line_items import build_line_items, rules as line_item_rules
 from hundred_acre.market.history_limit import history_limit, utc_today
 from hundred_acre.market.lake import BAR_SCHEMA as _SCHEMA
 from hundred_acre.market.lake import (
@@ -335,7 +336,7 @@ def run_weekly(
 ) -> None:
     """The `weekly` job: the Reference Factor Return import (French's site, not Massive), then the fundamentals import
     (SEC EDGAR, `fundamentals_source` defaults to `SecFundamentalsSource`; at most WEEKLY_FUNDAMENTALS_MAX_QUARTERS quarters per run,
-    and skipped if a manual import holds the lock; a failure is only logged), then a week of Intraday Bars
+    and skipped if a manual import holds the lock; a failure is only logged), then, only if that import completed, the Line Item build for every Rule Version (a failure is only logged), then a week of Intraday Bars
     for every Security, Watchlist included while `nightly` is paused in cron (one call each, warrants, units and rights skipped), then suspect detection
     against Daily Bars with a re-fetch of each suspect day, then a refresh of the Daily Security Statistics the new
     Bars invalidated, then the Factor Exposure refresh. A failed import is logged and does not block the rest: the
@@ -347,12 +348,21 @@ def run_weekly(
         import_reference_factor_returns(lake, factor_source)
     except Exception as exc:  # whatever the import hit, the rest of the weekly job still runs
         log.warning("Reference Factor Return import failed, using the last good vintage: %s", exc, exc_info=True)
+    imported = False
     try:
         import_fundamentals(
             lake, fundamentals_source or SecFundamentalsSource(), engine=engine, max_quarters=WEEKLY_FUNDAMENTALS_MAX_QUARTERS,
         )
-    except Exception as exc:  # incl. a missing SEC_USER_AGENT; the rest of the weekly job still runs
+        imported = True
+    except Exception as exc:  # incl. a missing SEC_USER_AGENT or a manual import holding the lock; the rest of the weekly job still runs
         log.warning("Fundamentals import failed: %s", exc, exc_info=True)
+    if imported:  # the build reads what the import wrote, so a failed or skipped import skips it too
+        try:
+            build_line_items(lake, line_item_rules.RULES_DIR)
+        except Exception as exc:  # a rules problem must not cost a week of other data
+            log.warning("Line Item build failed: %s", exc, exc_info=True)
+    else:
+        log.warning("Line Item build skipped: the fundamentals import did not complete")
     since = as_of - timedelta(days=7)
     # `nightly` is paused in cron, so the Watchlist's Intraday Bars are refreshed here too.
     ids = sorted(watchlist(engine) + non_watchlist_security_ids(engine, skipped_types=SKIPPED_TYPES))

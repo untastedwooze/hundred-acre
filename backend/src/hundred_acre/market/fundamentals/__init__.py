@@ -6,6 +6,7 @@ Public interface:
 - read_filings(lake) / read_filed_values(lake): everything stored, as filed, ignoring Known From
 - read_tag_definitions(lake) / read_presentation(lake): the tag definitions and statement presentation as filed (#132)
 - read_reported_values(lake, engine, ciks, tags, as_of): the winning Reported Value per key as known on a trading day
+- line_items subpackage (#139): build_line_items / read_line_items, Line Items stored per Rule Version (ADR-0011)
 - FundamentalsSource, SecFundamentalsSource, FakeFundamentalsSource, Quarter, FundamentalsError
 """
 

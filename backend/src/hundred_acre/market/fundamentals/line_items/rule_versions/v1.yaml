@@ -1,0 +1,58 @@
+# Rule Version v1: the first real Line Item Rules (#146). Never edit once built; add v2.yaml instead.
+# Tags are tried in order; the first one present in a Filing wins. Only consolidated, standard-tag USD (or share) values count.
+line_items:
+  total_assets:
+    tags: [Assets, AssetsNet]
+    statement: balance_sheet
+    duration: instant
+  total_liabilities:
+    tags: [Liabilities]
+    statement: balance_sheet
+    duration: instant
+  stockholders_equity:
+    tags: [StockholdersEquity, StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest, PartnersCapital, MembersEquity]
+    statement: balance_sheet
+    duration: instant
+  # No XBRL tag means "common equity" (Compustat CEQ) on its own; v1 uses the parent's stockholders' equity, which still
+  # includes any preferred stock. Own Factors (#41) subtracts the preferred_stock Line Item.
+  common_equity:
+    tags: [StockholdersEquity, StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest, PartnersCapital, MembersEquity]
+    statement: balance_sheet
+    duration: instant
+  preferred_stock:
+    tags: [PreferredStockValue, PreferredStockValueOutstanding, PreferredStockNoParValue, PreferredStockIncludingAdditionalPaidInCapitalNetOfDiscount]
+    statement: balance_sheet
+    duration: instant
+  deferred_taxes_and_itc:
+    tags: [DeferredIncomeTaxLiabilitiesNet, DeferredIncomeTaxLiabilities, DeferredTaxLiabilitiesNoncurrent]
+    statement: balance_sheet
+    duration: instant
+  revenue:
+    tags:
+      - Revenues
+      - RevenueFromContractWithCustomerExcludingAssessedTax
+      - RevenueFromContractWithCustomerIncludingAssessedTax
+      - SalesRevenueNet
+      - SalesRevenueGoodsNet
+      - SalesRevenueServicesNet
+      - RevenuesNetOfInterestExpense
+      - RealEstateRevenueNet
+      - OperatingLeasesIncomeStatementLeaseRevenue
+      - RegulatedAndUnregulatedOperatingRevenue
+      - OilAndGasRevenue
+    statement: income_statement
+    duration: flow
+  cost_of_goods_sold:
+    tags: [CostOfGoodsAndServicesSold, CostOfRevenue, CostOfGoodsSold, CostOfServices, CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization]
+    statement: income_statement
+    duration: flow
+  sga:
+    tags: [SellingGeneralAndAdministrativeExpense]
+    statement: income_statement
+    duration: flow
+  interest_expense:
+    tags: [InterestExpense, InterestExpenseNonoperating, InterestExpenseDebt, InterestAndDebtExpense, InterestExpenseOperating]
+    statement: income_statement
+    duration: flow
+  shares_outstanding:
+    builtin: shares_outstanding
