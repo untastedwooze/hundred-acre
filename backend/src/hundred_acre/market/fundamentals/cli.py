@@ -9,6 +9,7 @@ from sqlalchemy import Engine
 from hundred_acre.market.fundamentals import (
     FundamentalsError, FundamentalsSource, SecFundamentalsSource, import_fundamentals,
 )
+from hundred_acre.market.fundamentals.line_items import LineItemError
 from hundred_acre.market.fundamentals.status import fundamentals_status
 from hundred_acre.market.history_limit import utc_today
 from hundred_acre.market.lake import Lake
@@ -20,12 +21,29 @@ def add_parser(sub) -> None:
     fsub = fundamentals.add_subparsers(dest="fundamentals_command", required=True)
     fsub.add_parser("import", help="import every published quarterly data set not yet imported (the first run is the backfill)")
     fsub.add_parser("status", help="list imported quarters, published quarters not yet imported, and a latest quarter not yet published")
+    line_items = fsub.add_parser("line-items", help="Line Items from Reported Values").add_subparsers(dest="line_items_command", required=True)
+    li_status = line_items.add_parser("status", help="Rule Version build records, coverage and accounting-identity breaks")
+    li_status.add_argument("--rule-version", required=True)
 
 
 def run(args: argparse.Namespace, engine: Engine, lake: Lake, source: FundamentalsSource | None = None, clock=time.time) -> int:
+    if args.fundamentals_command == "line-items":
+        return _line_items(args, engine, lake)
     if args.fundamentals_command == "status":
         return _status(lake, source, clock)
     return _import(engine, lake, source)
+
+
+def _line_items(args: argparse.Namespace, engine: Engine, lake: Lake) -> int:
+    from hundred_acre.market.fundamentals.line_items.status import format_status, line_item_status
+
+    if args.line_items_command == "status":
+        try:
+            print(format_status(line_item_status(lake, engine, args.rule_version)))
+        except LineItemError as exc:
+            print(f"market: line-items status failed: {exc}", file=sys.stderr)
+            return 1
+    return 0
 
 
 def _status(lake: Lake, source: FundamentalsSource | None, clock) -> int:
