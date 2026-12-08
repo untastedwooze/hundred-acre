@@ -30,23 +30,27 @@ BUILD_LOGIC_VERSION = 1  # bump by hand when a code change alters any Rule Versi
 LINE_ITEM_FORMS = ("10-K", "10-Q", "10-KT", "10-QT", "10-K/A", "10-Q/A", "10-KT/A", "10-QT/A")
 
 
-def build_line_items(lake: Lake, rules: Path) -> None:
+def build_line_items(lake: Lake, rules: Path) -> list[tuple[str, str]]:
     """Build or extend every Rule Version in the `rules` directory, one atomic commit each.
 
     A version never built is built across all history; a built one is extended with quarters imported since. A version
     whose file hash or build-logic version differs from what was stored is refused (nothing written for it) until
     `rebuild_line_items`. One version's refusal or failure does not stop the others; afterwards one LineItemError names
-    every version that was refused or failed. A malformed file fails before any commit.
+    every version that was refused or failed (its `results` holds the others). A malformed file fails before any commit.
+    Returns (version, "built" | "extended" | "up to date") per version.
     """
     versions = load_rule_versions(rules)  # all files parsed first, so a bad file fails before any commit
-    problems = []
+    problems, results = [], []
     for version in versions:
         try:
-            _build(lake, version)
+            results.append((version.name, _build(lake, version)))
         except LineItemError as exc:
             problems.append(str(exc))
     if problems:
-        raise LineItemError("; ".join(problems))
+        error = LineItemError("; ".join(problems))
+        error.results = results
+        raise error
+    return results
 
 
 def rebuild_line_items(lake: Lake, rules: Path, rule_version: str) -> None:
@@ -60,7 +64,7 @@ def rebuild_line_items(lake: Lake, rules: Path, rule_version: str) -> None:
     _build(lake, versions[rule_version], rebuild=True)
 
 
-def _build(lake: Lake, version: RuleVersion, rebuild: bool = False) -> None:
+def _build(lake: Lake, version: RuleVersion, rebuild: bool = False) -> str:
     try:
         with lake.connect() as con:
             ensure_fundamentals_tables(con)
@@ -82,7 +86,7 @@ def _build(lake: Lake, version: RuleVersion, rebuild: bool = False) -> None:
             last = Quarter.parse(recorded[0][0]) if recorded and recorded[0][0] else None
             pending = [r.quarter for r in imported_quarters(lake) if last is None or r.quarter > last]
             if recorded and not pending:
-                return
+                return "up to date"
             now = datetime.now(timezone.utc)
             con.register("rule_tags", _rule_tags(version).to_arrow())
             con.register("pending_quarters", pl.DataFrame({"quarter": [str(q) for q in pending]}, schema={"quarter": pl.String}).to_arrow())
@@ -96,6 +100,7 @@ def _build(lake: Lake, version: RuleVersion, rebuild: bool = False) -> None:
             builtins = [(BUILTIN_RULES[r.builtin], [version.name, version.name]) for r in version.rules if r.builtin]
             tag_rules = [(_INSERT_VALUES, [version.name])] if any(not r.builtin for r in version.rules) else []
             commit(con, *reset, *tag_rules, *builtins, record)
+            return "extended" if recorded else "built"
     except LineItemError:
         raise
     except Exception as exc:
