@@ -9,6 +9,7 @@ from sqlalchemy import Engine
 from hundred_acre.market.fundamentals import (
     FundamentalsError, FundamentalsSource, SecFundamentalsSource, import_fundamentals,
 )
+from hundred_acre.market.fundamentals.line_items import explain_cli
 from hundred_acre.market.fundamentals.status import fundamentals_status
 from hundred_acre.market.history_limit import utc_today
 from hundred_acre.market.lake import Lake
@@ -20,12 +21,23 @@ def add_parser(sub) -> None:
     fsub = fundamentals.add_subparsers(dest="fundamentals_command", required=True)
     fsub.add_parser("import", help="import every published quarterly data set not yet imported (the first run is the backfill)")
     fsub.add_parser("status", help="list imported quarters, published quarters not yet imported, and a latest quarter not yet published")
+    line_items = fsub.add_parser("line-items", help="Line Items built from Reported Values under a Rule Version")
+    lsub = line_items.add_subparsers(dest="line_items_command", required=True)
+    explain_cli.add_parser(lsub)
 
 
 def run(args: argparse.Namespace, engine: Engine, lake: Lake, source: FundamentalsSource | None = None, clock=time.time) -> int:
+    if args.fundamentals_command == "line-items":
+        return _line_items(args, engine, lake, clock)
     if args.fundamentals_command == "status":
         return _status(lake, source, clock)
     return _import(engine, lake, source)
+
+
+def _line_items(args: argparse.Namespace, engine: Engine, lake: Lake, clock) -> int:
+    if args.line_items_command == "explain":
+        return explain_cli.run(args, engine, lake, clock)
+    raise AssertionError(args.line_items_command)
 
 
 def _status(lake: Lake, source: FundamentalsSource | None, clock) -> int:
