@@ -116,3 +116,38 @@ def test_cli_prints_report_and_exits_nonzero_for_unbuilt_version(lake, market_en
 
     assert main(["fundamentals", "line-items", "status", "--rule-version", "nope"], engine=market_engine, lake=lake) == 1
     assert "nope" in capsys.readouterr().err
+
+
+def test_equity_tag_that_already_includes_noncontrolling_interest_is_not_double_counted(lake, market_engine, tmp_path, universe):
+    directory = tmp_path / "incl"
+    directory.mkdir()
+    (directory / "v1.yaml").write_text(RULES.replace("[StockholdersEquity]", "[StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest]"))
+    universe("0000320193")
+    load(lake, [filing("A-1", "2026-11-23 10:00:00")],
+         [value("A-1", "100", tag="Assets"), value("A-1", "60", tag="Liabilities"),
+          value("A-1", "40", tag="StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"),
+          value("A-1", "10", tag="MinorityInterest")])
+    build_line_items(lake, directory)
+
+    assert line_item_status(lake, market_engine, "v1").identity_breaks == []
+
+
+def test_identity_check_covers_only_the_filing_whose_values_win_at_read_time(lake, market_engine, rules, universe):
+    universe("0000320193")
+    load(lake, [filing("A-1", "2026-11-23 10:00:00"), filing("A-2", "2026-11-24 10:00:00")],
+         balance("A-1", "100", "60", "30") + balance("A-2", "100", "60", "40"))
+    build_line_items(lake, rules)
+
+    assert line_item_status(lake, market_engine, "v1").identity_breaks == []
+
+
+def test_shares_outstanding_dated_after_period_end_counts_as_covered(lake, market_engine, tmp_path, universe):
+    directory = tmp_path / "shares"
+    directory.mkdir()
+    (directory / "v1.yaml").write_text("line_items:\n  shares_outstanding:\n    builtin: shares_outstanding\n")
+    universe("0000320193")
+    load(lake, [filing("A-1", "2026-11-23 10:00:00")],
+         [value("A-1", "5", tag="CommonStockSharesOutstanding", uom="shares", ddate="20260131")])
+    build_line_items(lake, directory)
+
+    assert coverage(line_item_status(lake, market_engine, "v1")) == {("shares_outstanding", 2025): (1, 1)}

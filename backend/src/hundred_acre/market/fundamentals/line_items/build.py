@@ -47,9 +47,7 @@ def build_line_items(lake: Lake, rules: Path) -> list[tuple[str, str]]:
         except LineItemError as exc:
             problems.append(str(exc))
     if problems:
-        error = LineItemError("; ".join(problems))
-        error.results = results
-        raise error
+        raise LineItemError("; ".join(problems), results)
     return results
 
 
