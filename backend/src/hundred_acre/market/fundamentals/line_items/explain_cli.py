@@ -18,7 +18,7 @@ def add_parser(sub) -> None:
     p.add_argument("issuer", metavar="ticker|CIK", help="a ticker or an Issuer's CIK")
     p.add_argument("--rule-version", required=True, help="a built Rule Version, such as v1")
     p.add_argument("--as-of", type=date.fromisoformat, default=None, help="a trading day (default: the latest trading day)")
-    p.add_argument("--rules", default=None, help="the directory of Rule Version files (default: the repository's line_item_rules directory)")
+    p.add_argument("--rules", default=None, help="the directory of Rule Version files (default: the repository's line_items/rule_versions directory)")
 
 
 def run(args: argparse.Namespace, engine: Engine, lake: Lake, clock) -> int:
