@@ -497,3 +497,76 @@ def test_yaml_and_yml_files_for_one_rule_version_are_refused_naming_it(lake, rul
 
     with pytest.raises(LineItemError, match="v1"):
         build_line_items(lake, rules)
+
+
+# --- CLI and weekly job wiring (#143) ---
+
+def _cli(argv, engine, lake):
+    from hundred_acre.market.cli import main
+    return main(argv, engine=engine, lake=lake)
+
+
+@pytest.fixture
+def rules_dir(rules, monkeypatch):
+    from hundred_acre.market.fundamentals.line_items import rules as rules_module
+    monkeypatch.setattr(rules_module, "RULES_DIR", rules)
+    return rules
+
+
+def test_cli_build_reports_built_then_extended_without_sec_or_massive(lake, market_engine, rules_dir, capsys):
+    load(lake, [filing("A-1", "2026-11-23 10:00:00")], [value("A-1")])
+
+    assert _cli(["fundamentals", "line-items", "build"], market_engine, lake) == 0
+    assert "v1: built" in capsys.readouterr().out
+    assert values_on(lake, market_engine, date(2026, 11, 24)) == [Decimal("100")]
+
+    assert _cli(["fundamentals", "line-items", "build"], market_engine, lake) == 0
+    assert "v1: up to date" in capsys.readouterr().out
+
+
+def test_cli_build_reports_extended_after_a_new_quarter(lake, market_engine, rules_dir, capsys):
+    source = load(lake, [filing("A-1", "2026-11-23 10:00:00")], [value("A-1")])
+    _cli(["fundamentals", "line-items", "build"], market_engine, lake)
+    capsys.readouterr()
+    source.add_quarter(Quarter(2027, 1), filings=[filing("A-2", "2027-01-05 10:00:00")], values=[value("A-2")])
+    import_fundamentals(lake, source)
+
+    assert _cli(["fundamentals", "line-items", "build"], market_engine, lake) == 0
+    assert "v1: extended" in capsys.readouterr().out
+
+
+def test_cli_rebuild_one_version_and_unknown_version_is_a_clear_error(lake, market_engine, rules_dir, capsys):
+    load(lake, [filing("A-1", "2026-11-23 10:00:00")], [value("A-1")])
+    _cli(["fundamentals", "line-items", "build"], market_engine, lake)
+    capsys.readouterr()
+
+    assert _cli(["fundamentals", "line-items", "build", "--rebuild", "v1"], market_engine, lake) == 0
+    assert "v1: rebuilt" in capsys.readouterr().out
+
+    assert _cli(["fundamentals", "line-items", "build", "--rebuild", "v9"], market_engine, lake) == 1
+    assert "v9" in capsys.readouterr().err
+
+
+def test_cli_build_of_a_refused_version_exits_nonzero_with_the_refusal(lake, market_engine, rules_dir, capsys):
+    load(lake, [filing("A-1", "2026-11-23 10:00:00")], [value("A-1")])
+    _cli(["fundamentals", "line-items", "build"], market_engine, lake)
+    capsys.readouterr()
+    (rules_dir / "v1.yaml").write_text(RULES_V1 + "  total_liabilities:\n    tags: [Liabilities]\n")
+
+    assert _cli(["fundamentals", "line-items", "build"], market_engine, lake) == 1
+    assert "file changed" in capsys.readouterr().err
+
+
+def test_weekly_builds_line_items_after_the_import_and_a_failing_build_does_not_stop_it(lake, market_engine, rules_dir, caplog):
+    from hundred_acre.market import jobs
+    from hundred_acre.market.source import FakeMarketDataSource
+
+    source = FakeFundamentalsSource()
+    source.add_quarter(Quarter(2026, 4), filings=[filing("A-1", "2026-11-23 10:00:00")], values=[value("A-1")])
+    jobs.run_weekly(FakeMarketDataSource(), date(2026, 11, 30), engine=market_engine, lake=lake, fundamentals_source=source)
+    assert values_on(lake, market_engine, date(2026, 12, 1)) == [Decimal("100")]
+
+    (rules_dir / "v1.yaml").write_text("not: [valid")
+    with caplog.at_level("WARNING"):
+        jobs.run_weekly(FakeMarketDataSource(), date(2026, 12, 7), engine=market_engine, lake=lake, fundamentals_source=source)
+    assert any("Line Item build failed" in r.message for r in caplog.records)

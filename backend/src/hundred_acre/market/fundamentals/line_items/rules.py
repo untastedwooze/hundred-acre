@@ -50,6 +50,10 @@ class RuleVersion:
     rules: tuple[LineItemRule, ...]
 
 
+# The repo's Rule Version files (v1.yaml, v2.yaml, ...), never edited once named; the CLI and weekly job build this directory.
+RULES_DIR = Path(__file__).parent / "rule_versions"
+
+
 def load_rule_versions(directory: Path) -> list[RuleVersion]:
     """Every Rule Version file in `directory`, by name. Raises LineItemError naming a missing directory or malformed file."""
     directory = Path(directory)
