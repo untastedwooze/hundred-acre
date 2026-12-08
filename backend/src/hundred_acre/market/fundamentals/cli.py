@@ -11,6 +11,7 @@ from hundred_acre.market.fundamentals import (
 )
 from hundred_acre.market.fundamentals import line_items as _line_items
 from hundred_acre.market.fundamentals.line_items import LineItemError, rules as _line_item_rules
+from hundred_acre.market.fundamentals.line_items import explain_cli
 from hundred_acre.market.fundamentals.status import fundamentals_status
 from hundred_acre.market.history_limit import utc_today
 from hundred_acre.market.lake import Lake
@@ -28,21 +29,24 @@ def add_parser(sub) -> None:
     build.add_argument("--rebuild", metavar="VERSION", help="drop and rebuild just this Rule Version from scratch")
     li_status = lisub.add_parser("status", help="Rule Version build records, coverage and accounting-identity breaks")
     li_status.add_argument("--rule-version", required=True)
+    explain_cli.add_parser(lisub)
 
 
 def run(args: argparse.Namespace, engine: Engine, lake: Lake, source: FundamentalsSource | None = None, clock=time.time) -> int:
     if args.fundamentals_command == "line-items":
-        return _line_items_command(args, engine, lake)
+        return _line_items_command(args, engine, lake, clock)
     if args.fundamentals_command == "status":
         return _status(lake, source, clock)
     return _import(engine, lake, source)
 
 
-def _line_items_command(args: argparse.Namespace, engine: Engine, lake: Lake) -> int:
+def _line_items_command(args: argparse.Namespace, engine: Engine, lake: Lake, clock) -> int:
     from hundred_acre.market.fundamentals.line_items.status import format_status, line_item_status
 
     if args.line_items_command == "build":
         return _line_items_build(lake, args.rebuild)
+    if args.line_items_command == "explain":
+        return explain_cli.run(args, engine, lake, clock)
     if args.line_items_command == "status":
         try:
             print(format_status(line_item_status(lake, engine, args.rule_version)))
