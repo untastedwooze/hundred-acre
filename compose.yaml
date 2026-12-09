@@ -5,6 +5,8 @@ name: hundred-acre
 x-backend: &backend
   build: ./backend
   environment: &backend-env
+    # Job stdout is piped (supercronic, docker logs); unbuffered so progress shows as it happens (#70).
+    PYTHONUNBUFFERED: "1"
     SPEND_DATABASE_URL: postgresql+psycopg://hundred_acre:${POSTGRES_PASSWORD:-hundred_acre}@postgres:5432/hundred_acre_spend
     SPEND_TEST_SERVER_URL: postgresql+psycopg://hundred_acre:${POSTGRES_PASSWORD:-hundred_acre}@postgres:5432/postgres
     MARKET_DATABASE_URL: postgresql+psycopg://hundred_acre:${POSTGRES_PASSWORD:-hundred_acre}@postgres:5432/hundred_acre_market
