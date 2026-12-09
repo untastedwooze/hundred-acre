@@ -46,7 +46,7 @@ The DuckLake Parquet files (`$HUNDRED_ACRE_DATA_DIR/lake`) and the Massive respo
 
 ### Schedule
 
-The `scheduler` service runs the committed crontab `ops/scheduler/crontab` in US Eastern time (follows daylight saving): `reference-sync` 01:00 Tue-Sat, `nightly` 02:00 Tue-Sat, `weekly` 06:00 Sat, and the Spend backup 02:30 daily. `backfill` is not scheduled.
+The `scheduler` service runs the committed crontab `ops/scheduler/crontab` in US Eastern time (follows daylight saving): `nightly` 02:00 Tue-Sat (it syncs the reference data first), `weekly` 06:00 Sat, `watchlist backfill` 04:00 daily (fills Intraday history for Watchlist newcomers and retries failed days; a run still going exits the next one at once), and the Spend backup 02:30 daily. `backfill` (the whole Universe) is not scheduled.
 
 ### One-off commands
 

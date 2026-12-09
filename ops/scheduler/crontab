@@ -9,8 +9,9 @@ CRON_TZ=America/New_York
 # weekly: 06:00 Sat
 0 6 * * 6 market weekly --as-of latest
 
-# watchlist backfill: every 4 hours, fills Intraday history for Watchlist newcomers at backfill priority (ADR-0007)
-0 */4 * * * market watchlist backfill --as-of latest
+# watchlist backfill: 04:00 daily, after nightly has added the day's Watchlist newcomers; fills their Intraday history
+# (and retries failed days) at backfill priority (ADR-0007)
+0 4 * * * market watchlist backfill --as-of latest
 
 # Spend backup (ADR-0001): 02:30 daily. State and failures: see ops/backup/spend-backup.sh.
 30 2 * * * bash /opt/hundred-acre/backup/spend-backup.sh
